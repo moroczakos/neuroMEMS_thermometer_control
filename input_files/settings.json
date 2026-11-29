@@ -14,10 +14,10 @@
         "Current range (A)": 0.5,
         "Voltage limit (V)": 15.0
     },
-    "input_files": "input_files",
+    "input_files": "/run/media/morak/DA145AC8A4D00773/hdd_files/NeuroMEMS/thermometer_codes/python_codes/temperature_meas_app/input_files",
     "output_files": "output_files",
-    "selected_output_folder": "..\\output_files",
-    "log_files": "logs",
+    "selected_output_folder": "/run/media/morak/DA145AC8A4D00773/hdd_files/NeuroMEMS/thermometer_codes/python_codes/temperature_meas_app/output_files",
+    "log_files": "/run/media/morak/DA145AC8A4D00773/hdd_files/NeuroMEMS/thermometer_codes/python_codes/temperature_meas_app/logs",
     "cycle_sequence_file": "saw_tooth_wave3.json",
     "cycle_sequence": [
         {

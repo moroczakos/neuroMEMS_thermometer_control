@@ -1,0 +1,39 @@
+<section class="view-content">
+  @if (message) {
+    <div class="notice" [class.notice-error]="messageIsError" role="status">
+      {{ message }}
+      <button (click)="message = ''" aria-label="Dismiss message">×</button>
+    </div>
+  }
+  <div class="welcome-row">
+    <div><p class="eyebrow">PROBE CALIBRATION</p><h2>Convert resistance logs to temperature.</h2>
+      <p class="muted">Apply the selected thermoprobe calibration and download a new CSV.</p></div>
+  </div>
+  <div class="recalibration-layout">
+    <article class="panel recalibration-panel">
+      <div class="panel-heading"><div><p class="eyebrow">CONVERSION INPUT</p><h3>Calibration settings</h3></div></div>
+      <label class="field"><span>Thermoprobe</span>
+        <select [(ngModel)]="settings['probe']">
+          @for (probe of probeNames; track probe) { <option [value]="probe">{{ probe }}</option> }
+        </select>
+      </label>
+      <div class="calibration-card">
+        <div><span>Reference resistance · R₀</span><strong>{{ probeCalibration()?.R0 ?? '—' }} Ω</strong></div>
+        <div><span>Temperature coefficient · TCR</span><strong>{{ probeCalibration()?.TCR ?? '—' }} °C⁻¹</strong></div>
+        <small>Temperature = (Resistance / R₀ − 1) / TCR</small>
+      </div>
+      <label class="upload-box compact-upload">
+        <input type="file" accept=".csv,text/csv" (change)="onFile($event)">
+        <span class="upload-icon">↑</span><strong>{{ recalibrationFile?.name ?? 'Choose a resistance CSV' }}</strong>
+        <small>Must include a Resistance (Ohms) column</small>
+      </label>
+      <button class="button button-primary full-button" [disabled]="!recalibrationFile" (click)="recalibrate()">Convert and download CSV</button>
+    </article>
+    <article class="panel process-panel">
+      <p class="eyebrow">HOW IT WORKS</p><h3>Calibration in three steps</h3>
+      <div class="step"><span>01</span><div><strong>Choose your probe</strong><p>Calibration values are loaded from your thermoprobe table.</p></div></div>
+      <div class="step"><span>02</span><div><strong>Upload a resistance log</strong><p>Existing columns are kept and temperature is added to each row.</p></div></div>
+      <div class="step"><span>03</span><div><strong>Download calibrated data</strong><p>Your source file remains unchanged; the converted CSV downloads to your browser.</p></div></div>
+    </article>
+  </div>
+</section>

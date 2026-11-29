@@ -1,0 +1,129 @@
+<section class="view-content">
+  @if (message) {
+    <div class="notice" [class.notice-error]="messageIsError" role="status">
+      {{ message }}
+      <button (click)="message = ''" aria-label="Dismiss message">×</button>
+    </div>
+  }
+  <div class="welcome-row">
+    <div><p class="eyebrow">CSV ANALYSIS</p><h2>Explore your temperature data.</h2>
+      <p class="muted">Load a measurement log to visualize drift compensation and transitions.</p></div>
+  </div>
+  <div class="content-grid plot-grid">
+    <article class="panel plot-controls">
+      <div class="panel-heading"><div><p class="eyebrow">DATA SOURCE</p><h3>Plot settings</h3></div></div>
+      <label class="upload-box">
+        <input type="file" accept=".csv,text/csv" (change)="onPlotFile($event)">
+        <span class="upload-icon">↑</span><strong>{{ plotFilename() }}</strong>
+        <small>CSV · Timestamp and Temperature (Celsius)</small>
+      </label>
+      <div class="form-grid single-column">
+        <label class="field"><span>Polynomial degree (0–5)</span><input type="number" min="0" max="5" [(ngModel)]="plotOptions.degree"></label>
+        <label class="field"><span>Smoothing window (samples)</span><input type="number" min="1" [(ngModel)]="plotOptions.smoothing_window"></label>
+        <label class="field"><span>Minimum transition spacing</span><input type="number" min="1" [(ngModel)]="plotOptions.transition_min_distance"></label>
+      </div>
+      <div class="checkbox-stack">
+        <label><input type="checkbox" [(ngModel)]="showTemperature"> Raw temperature</label>
+        <label><input type="checkbox" [(ngModel)]="showCompensated"> Compensated</label>
+        <label><input type="checkbox" [(ngModel)]="showDrift"> Drift</label>
+        <label><input type="checkbox" [(ngModel)]="showSmoothed"> Smoothed</label>
+        <label><input type="checkbox" [(ngModel)]="showTransitions"> Transitions</label>
+        <label><input type="checkbox" [(ngModel)]="showRiseFallTimes"> Rise/fall times</label>
+      </div>
+      <button class="button button-primary full-button" (click)="plotCsv()">Generate plot</button>
+      <hr>
+      <h3 class="subheading">Batch analysis</h3>
+      <label class="field"><span>Select CSV files</span>
+        <input type="file" accept=".csv,text/csv" multiple (change)="onAnalysisFiles($event)">
+      </label>
+      <button class="button button-secondary full-button" (click)="analyzeFiles()">Analyze selected files</button>
+    </article>
+
+    <div class="plot-results">
+      <article class="panel plot-display">
+        <div class="panel-heading">
+          <div><p class="eyebrow">TEMPERATURE PROFILE</p><h3>{{ plotFile?.name ?? 'Your plot will appear here' }}</h3></div>
+          @if (plotResult) { <span class="pill pill-live">{{ plotResult.summary.sample_count }} SAMPLES</span> }
+        </div>
+        <div class="plot-legend">
+          @if (showTemperature) { <span><i class="legend-line orange-line"></i> Raw</span> }
+          @if (showCompensated) { <span><i class="legend-line blue-line"></i> Compensated</span> }
+          @if (showDrift) { <span><i class="legend-line gray-line"></i> Drift</span> }
+          @if (showSmoothed) { <span><i class="legend-line green-line"></i> Smoothed</span> }
+          @if (showTransitions) { <span><i class="legend-line transition-legend"></i> Transitions</span> }
+          @if (showRiseFallTimes) { <span><i class="legend-line rise-legend"></i> Rise/fall</span> }
+        </div>
+        @if (hoverPlotIndex !== null) {
+          <div class="plot-readout">
+            <span>Time <strong>{{ formatValue(hoverPlotTime()) }} s</strong></span>
+            <span>Temperature <strong>{{ formatValue(hoverPlotTemperature()) }} °C</strong></span>
+          </div>
+        }
+        <svg class="chart plot-chart" viewBox="0 0 790 310" role="img" aria-label="Temperature plot"
+          (mousemove)="onPlotMouseMove($event)" (mouseleave)="clearPlotHover()">
+          @if (plotResult) {
+            @for (value of plotTemperatureTicks(); track $index) {
+              <line class="axis-tick" [attr.x1]="14" [attr.x2]="20" [attr.y1]="plotTemperatureTickY(value)" [attr.y2]="plotTemperatureTickY(value)"></line>
+              <text class="axis-label y-axis-value" x="10" [attr.y]="plotTemperatureTickY(value) + 3" text-anchor="end">{{ plotTemperatureTickLabel(value) }}</text>
+            }
+            @for (value of plotTimeTicks(); track $index) {
+              <line class="axis-tick" [attr.x1]="plotTimeTickX(value)" [attr.x2]="plotTimeTickX(value)" y1="270" y2="276"></line>
+              <text class="axis-label" [attr.x]="plotTimeTickX(value)" y="292" text-anchor="middle">{{ plotTimeTickLabel(value) }}</text>
+            }
+            <text class="axis-title" x="397" y="305" text-anchor="middle">Time (s)</text>
+            <text class="axis-title" x="12" y="150" text-anchor="middle" transform="rotate(-90 12 150)">Temperature (°C)</text>
+          }
+          <path class="grid-line" d="M14 30H774 M14 90H774 M14 150H774 M14 210H774 M14 270H774"/>
+          <path class="axis-line" d="M14 30V270H774"/>
+          @if (plotResult && showTemperature) { <polyline class="chart-line orange-stroke" [attr.points]="plotLine('temperature')"></polyline> }
+          @if (plotResult && showCompensated) { <polyline class="chart-line blue-stroke" [attr.points]="plotLine('compensated')"></polyline> }
+          @if (plotResult && showDrift) { <polyline class="chart-line gray-stroke" [attr.points]="plotLine('drift')"></polyline> }
+          @if (plotResult && showSmoothed) { <polyline class="chart-line green-stroke" [attr.points]="plotLine('smoothed')"></polyline> }
+          @if (plotResult && showTransitions) {
+            @for (index of plotResult.transitions; track index) {
+              <line class="plot-marker transition-marker" [attr.x1]="plotIndexX(index)" [attr.x2]="plotIndexX(index)" y1="22" y2="270"></line>
+            }
+          }
+          @if (plotResult && showRiseFallTimes) {
+            @for (mark of plotResult.transition_marks; track $index) {
+              <line class="plot-marker rise-marker" [attr.x1]="plotTimeX(mark)" [attr.x2]="plotTimeX(mark)" y1="22" y2="270"></line>
+            }
+          }
+          @if (hoverPlotIndex !== null) {
+            <line class="plot-crosshair" [attr.x1]="hoverPlotX()" [attr.x2]="hoverPlotX()" y1="30" y2="270"></line>
+            @if (hoverPlotTemperature() !== null) {
+              <circle class="plot-hover-point" [attr.cx]="hoverPlotX()" [attr.cy]="plotTemperatureValueY(hoverPlotTemperature())" r="4"></circle>
+            }
+          }
+        </svg>
+        <div class="chart-axis"><span>Time (s)</span><span>Temperature (°C)</span></div>
+        @if (!plotResult) { <div class="chart-empty">Upload a CSV and generate a plot to see the temperature series.</div> }
+      </article>
+      @if (plotResult) {
+        <div class="metric-grid plot-metrics">
+          <article class="metric-card"><div class="metric-top"><span>AVERAGE AMPLITUDE</span></div><div class="metric-value">{{ formatValue(plotResult.summary.average_amplitude) }}<small>°C</small></div></article>
+          <article class="metric-card"><div class="metric-top"><span>RISE TIME</span></div><div class="metric-value">{{ formatValue(plotResult.summary.average_rise_time) }}<small>s</small></div></article>
+          <article class="metric-card"><div class="metric-top"><span>FALL TIME</span></div><div class="metric-value">{{ formatValue(plotResult.summary.average_fall_time) }}<small>s</small></div></article>
+        </div>
+      }
+      @if (analysisResults.length) {
+        <article class="panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">BATCH OUTPUT</p><h3>Analysis summary</h3></div>
+            <button class="button button-secondary" (click)="downloadAnalysisCsv()">Download CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>File</th><th>Amplitude °C</th><th>Rise s</th><th>Fall s</th></tr></thead>
+              <tbody>
+                @for (row of analysisResults; track row.filename) {
+                  <tr><td>{{ row.filename }}</td><td>{{ formatValue(row.average_amplitude) }}</td><td>{{ formatValue(row.average_rise_time) }}</td><td>{{ formatValue(row.average_fall_time) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+      }
+    </div>
+  </div>
+</section>

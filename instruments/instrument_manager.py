@@ -14,10 +14,17 @@ class InstrumentManager:
         "source_2611": SourceHandler2611
     }
 
-    def __init__(self, allow_mock=True):
+    def __init__(self, allow_mock=True, show_dialogs=True):
         self.rm = pyvisa.ResourceManager()
         self.allow_mock = allow_mock
+        self.show_dialogs = show_dialogs
         self.handlers = {}
+
+    def _show_error(self, title, message):
+        if self.show_dialogs:
+            messagebox.showerror(title, message)
+            return
+        raise RuntimeError(message)
 
     def list_resources(self, only_tcpip=False):
         try:
@@ -26,7 +33,7 @@ class InstrumentManager:
                 resources = [r for r in resources if r.startswith("TCPIP")]
             return resources
         except Exception as e:
-            messagebox.showerror("VISA Error", f"Could not list VISA resources:\n{e}")
+            self._show_error("VISA Error", f"Could not list VISA resources:\n{e}")
             return []
 
     def get_instrument_model(self, resource):
@@ -37,7 +44,7 @@ class InstrumentManager:
             manufacturer, model, serial, firmware = idn.split(',')
             return model
         except Exception as e:
-            messagebox.showerror("Model number error", f"Could not check the model number of the instrument:\n{e}")
+            self._show_error("Model number error", f"Could not check the model number of the instrument:\n{e}")
             return None
 
     def connect(self, alias, address, role):
@@ -51,7 +58,7 @@ class InstrumentManager:
             self.handlers[alias] = handler
             return instr
         except Exception as e:
-            messagebox.showerror("Connection Error", f"Could not connect {alias} ({role}) at {address}:\n{e}")
+            self._show_error("Connection Error", f"Could not connect {alias} ({role}) at {address}:\n{e}")
             return None
 
     def get_instrument(self, alias):

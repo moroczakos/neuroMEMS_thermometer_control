@@ -1,0 +1,59 @@
+<section class="view-content">
+  @if (message) {
+    <div class="notice" [class.notice-error]="messageIsError" role="status">
+      {{ message }}
+      <button (click)="message = ''" aria-label="Dismiss message">×</button>
+    </div>
+  }
+  <div class="welcome-row">
+    <div><p class="eyebrow">PREFERENCES & PATHS</p><h2>Configure your workspace.</h2>
+      <p class="muted">Changes are saved to the local application settings.</p></div>
+  </div>
+  <div class="settings-layout">
+    <article class="panel settings-panel">
+      <div class="panel-heading"><div><p class="eyebrow">APPLICATION</p><h3>General preferences</h3></div></div>
+      <div class="settings-fields">
+        <label class="field folder-field">
+          <span>Input folder</span>
+          <div class="folder-input-row">
+            <input type="text" [(ngModel)]="settings['input_folder']">
+            <button type="button" class="button button-secondary" (click)="chooseFolder('input_folder')">Browse</button>
+          </div>
+        </label>
+        <label class="field folder-field">
+          <span>Output folder</span>
+          <div class="folder-input-row">
+            <input type="text" [(ngModel)]="settings['output_folder']">
+            <button type="button" class="button button-secondary" (click)="chooseFolder('output_folder')">Browse</button>
+          </div>
+        </label>
+        <label class="field folder-field">
+          <span>Logs folder</span>
+          <div class="folder-input-row">
+            <input type="text" [(ngModel)]="settings['log_folder']">
+            <button type="button" class="button button-secondary" (click)="chooseFolder('log_folder')">Browse</button>
+          </div>
+        </label>
+        <label class="field"><span>Maximum points to plot</span><input type="number" min="100" [(ngModel)]="settings['max_points_to_plot']"></label>
+        <label class="field"><span>Maximum logger queue size</span><input type="number" min="100" [(ngModel)]="settings['max_queue_size']"></label>
+        <label class="field"><span>Cycle count</span><input type="number" min="1" [(ngModel)]="settings['cycles']"></label>
+        <label class="toggle-row">
+          <span><strong>Show tooltips</strong><small>Display descriptions for measurement controls.</small></span>
+          <input type="checkbox" [(ngModel)]="settings['show_tooltip']">
+        </label>
+        <label class="toggle-row">
+          <span><strong>Enable digital I/O</strong><small>Use the configured digital output during current cycles.</small></span>
+          <input type="checkbox" [(ngModel)]="settings['enable_digital_io']">
+        </label>
+      </div>
+      <div class="button-row"><button class="button button-primary" (click)="saveSettings()">Save settings</button></div>
+    </article>
+    <article class="panel path-panel">
+      <div class="panel-heading"><div><p class="eyebrow">APPLICATION PATHS</p><h3>Data locations</h3></div></div>
+      <div class="path-row"><span>Input files</span><code>{{ settings['input_path'] || '—' }}</code></div>
+      <div class="path-row"><span>Output folder</span><code>{{ settings['output_path'] || '—' }}</code></div>
+      <div class="path-row"><span>Logs folder</span><code>{{ settings['log_path'] || '—' }}</code></div>
+      <div class="info-note">Paths are resolved on the computer running the local Python instrument bridge.</div>
+    </article>
+  </div>
+</section>

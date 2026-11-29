@@ -1,0 +1,71 @@
+<div class="shell">
+  <aside class="sidebar">
+    <button class="brand" type="button" (click)="setView('station')" aria-label="Thermometer Control home">
+      <span class="brand-mark">T</span>
+      <span><strong>thermo</strong><small>CONTROL DESK</small></span>
+    </button>
+
+    <div class="nav-label">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      <button [class.active]="activeView === 'station'" (click)="setView('station')">
+        <span class="nav-icon">⌂</span> Measurement station
+      </button>
+      <button [class.active]="activeView === 'plotter'" (click)="setView('plotter')">
+        <span class="nav-icon">⌁</span> Temperature plotter
+      </button>
+      <button [class.active]="activeView === 'recalibration'" (click)="setView('recalibration')">
+        <span class="nav-icon">↗</span> Recalibration
+      </button>
+      <button [class.active]="activeView === 'settings'" (click)="setView('settings')">
+        <span class="nav-icon">⚙</span> Settings
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <span class="connection-dot"></span>
+      <span>Local instrument bridge</span>
+      <span class="connection-label">READY</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">NEUROMEMS · LAB CONTROL</p>
+        <h1>
+          @switch (activeView) {
+            @case ('station') { Measurement station }
+            @case ('plotter') { Temperature plotter }
+            @case ('recalibration') { Temperature recalibration }
+            @case ('settings') { Application settings }
+          }
+        </h1>
+      </div>
+      <div class="topbar-actions">
+        <span class="local-badge"><span></span> LOCAL SESSION</span>
+        <button class="icon-button" title="Refresh instruments" (click)="refreshResources()">⟳</button>
+        <div class="avatar">NM</div>
+      </div>
+    </header>
+
+    @if (message) {
+      <div class="notice" [class.notice-error]="messageIsError" role="status">
+        <span>{{ messageIsError ? '!' : '✓' }}</span>
+        {{ message }}
+        <button (click)="message = ''" aria-label="Dismiss message">×</button>
+      </div>
+    }
+
+    @switch (activeView) {
+      @case ('station') { <app-station></app-station> }
+      @case ('plotter') { <app-plotter></app-plotter> }
+      @case ('recalibration') { <app-recalibration></app-recalibration> }
+      @case ('settings') { <app-settings></app-settings> }
+    }
+
+    <footer class="footer">
+      <span>Thermometer Control</span>
+      <span>Local Python instrument service · Angular UI</span>
+    </footer>
+  </main>
+</div>

@@ -6,6 +6,10 @@ repo_root = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, repo_root)
 os.chdir(repo_root)
 
+frontend_assets = os.path.join(repo_root, 'frontend', 'dist', 'thermometer-control', 'browser')
+if not os.path.isdir(frontend_assets):
+    raise FileNotFoundError("Build the Angular frontend first: cd frontend && npm install && npm run build")
+
 # Run PyInstaller build
 args = [
     'main.py',
@@ -16,6 +20,8 @@ args = [
     '--icon=icon.ico',
     '--exclude=PyQt5',
     '--paths=.',
+    '--add-data', f'input_files{os.pathsep}input_files',
+    '--add-data', f'{frontend_assets}{os.pathsep}frontend/dist/thermometer-control/browser',
     '--clean'
 ]
 

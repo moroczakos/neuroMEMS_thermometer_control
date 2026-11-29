@@ -6,7 +6,7 @@ class MockKeithley2611:
     def __init__(self):
         self.buffer = []
         self.query_delay = 0.05  # seconds
-        self.current = None
+        self.current = 0.0
 
     def write(self, command):
         # Just record commands for debugging, optional

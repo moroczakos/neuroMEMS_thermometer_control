@@ -66,6 +66,15 @@ class TestSourceHandler2611:
         assert result["voltage"] == pytest.approx(2.0)
         assert result["resistance"] == pytest.approx(4.0)
 
+    def test_mock_can_be_measured_before_first_cycle_step(self):
+        handler = SourceHandler2611("MOCK_2611", use_mock=True)
+        handler.connect(Mock())
+
+        result = handler.measure()
+
+        assert result["current"] == pytest.approx(0.0)
+        assert result["voltage"] == pytest.approx(1.0)
+
     def test_measure_handles_zero_current_returns_inf(self):
         # Arrange
         handler = SourceHandler2611(SourceHandler)
