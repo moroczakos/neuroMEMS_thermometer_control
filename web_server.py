@@ -23,7 +23,7 @@ from models.current_cycle_model import CurrentCycleModel
 from models.thermometer_model import ThermometerModel
 from utils.constants import UI
 from utils.measurement_profile import MeasurementProfile
-from utils.settings_utils import SettingManager, load_probe_data
+from utils.settings_utils import SettingManager, load_probe_data, load_tooltip_data
 
 
 ROOT = Path(__file__).resolve().parent
@@ -147,6 +147,7 @@ class AngularBridge:
 
     def record_update(self, channel, values):
         should_stop_combined = False
+        record_point = True
         with self.lock:
             if channel == "thermometer":
                 running, preview, timestamp, resistance, temperature = values
@@ -157,6 +158,7 @@ class AngularBridge:
                 }
                 self.data[channel]["running"] = bool(running)
                 self.data[channel]["preview"] = bool(preview)
+                record_point = not preview
             else:
                 running, timestamp, current, voltage, resistance = values
                 point = {
@@ -167,7 +169,7 @@ class AngularBridge:
                 }
                 self.data[channel]["running"] = bool(running)
                 should_stop_combined = channel == "current" and not running and self.combined_running
-            if point["time"] is not None:
+            if point["time"] is not None and record_point:
                 self.data[channel]["points"].append(point)
                 del self.data[channel]["points"][:-self.max_points_to_plot]
         if should_stop_combined:
@@ -239,6 +241,12 @@ class AngularBridge:
         settings["output_path"] = settings["output_folder"]
         settings["log_path"] = settings["log_folder"]
         return settings
+
+    def get_tooltips(self):
+        configured_file = self.setting_manager.load_setting(UI.TOOLTIPS)
+        if not isinstance(configured_file, str) or not configured_file:
+            raise ValueError("Tooltip data file is not configured.")
+        return load_tooltip_data(str(self.input_path / configured_file))
 
     def save_settings(self, updates):
         if not isinstance(updates, dict):
@@ -736,6 +744,8 @@ class AngularRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"resources": self.bridge.resources()})
             elif path == "/api/probes":
                 self._send_json(200, {"probes": self.bridge.probes})
+            elif path == "/api/tooltips":
+                self._send_json(200, self.bridge.get_tooltips())
             elif path == "/api/settings":
                 self._send_json(200, self.bridge.get_settings())
             elif path.startswith("/api/"):

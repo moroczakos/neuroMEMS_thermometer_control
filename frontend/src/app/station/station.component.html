@@ -49,85 +49,92 @@
     </div>
     <p class="muted">Run the current program and resistance measurement together, or start each instrument separately below.</p>
     <div class="button-row">
-      <button class="button button-primary" [disabled]="combinedBusy || status.combined || status.current.running || status.thermometer.running || status.thermometer.preview" (click)="startCombined()">Start combined run</button>
-      <button class="button button-danger" [disabled]="combinedBusy || !status.combined" (click)="stopCombined()">Stop combined run</button>
+      <button class="button button-primary" [disabled]="combinedBusy || status.combined || status.current.running || status.thermometer.running || status.thermometer.preview"
+        (click)="startCombined()" [attr.title]="settings['show_tooltip'] !== false ? tooltips['station_start_button'] : null">Start combined run</button>
+      <button class="button button-danger" [disabled]="combinedBusy || !status.combined"
+        (click)="stopCombined()" [attr.title]="settings['show_tooltip'] !== false ? tooltips['station_stop_button'] : null">Stop combined run</button>
     </div>
   </article>
 
   <div class="content-grid station-grid">
-    <article class="panel">
-      <div class="panel-heading">
-        <div><p class="eyebrow">TEMPERATURE MEASUREMENT</p><h3>Thermometer</h3></div>
-        <span class="pill" [class.pill-live]="status.thermometer.running || status.thermometer.preview">
-          {{ status.thermometer.running ? 'MEASURING' : status.thermometer.preview ? 'PREVIEW' : 'STANDBY' }}
-        </span>
-      </div>
-      <div class="form-grid">
-        <label class="field wide"><span>Digital multimeter resource</span>
-          <select [(ngModel)]="thermometerResource">
-            @for (resource of dmmResources; track resource) { <option [value]="resource">{{ resource }}</option> }
-          </select>
-        </label>
-        <label class="field"><span>Thermoprobe</span>
-          <select [(ngModel)]="settings['probe']">
-            @for (probe of probeNames; track probe) { <option [value]="probe">{{ probe }}</option> }
-          </select>
-        </label>
-        <label class="field"><span>Resistance mode</span>
-          <select [(ngModel)]="wireMode">
-            <option value="2-wire">2-wire</option>
-            <option value="4-wire">4-wire</option>
-          </select>
-        </label>
-        @if (wireMode === '2-wire') {
-          <label class="field wide"><span>Current source resource</span>
-            <select [(ngModel)]="sourceResource">
-              @for (resource of sourceResources; track resource) { <option [value]="resource">{{ resource }}</option> }
-            </select>
-          </label>
-        }
-        <label class="field"><span>Interval (seconds)</span>
-          <input type="number" min="0.001" step="0.01" [(ngModel)]="settings['interval']">
-        </label>
-        <label class="field"><span>Average count</span>
-          <input type="number" min="1" step="1" [(ngModel)]="settings['avg_count']">
-        </label>
-      </div>
-      <div class="calibration-strip">
-        <span>R₀ <strong>{{ probeCalibration()?.R0 ?? '—' }} Ω</strong></span>
-        <span>TCR <strong>{{ probeCalibration()?.TCR ?? '—' }} °C⁻¹</strong></span>
-        <span>Live temperature <strong class="accent-text">{{ formatValue(status.thermometer.temperature) }} °C</strong></span>
-      </div>
-      <div class="button-row">
-        <button class="button button-primary" [disabled]="status.combined || status.thermometer.running || status.thermometer.preview || (wireMode === '2-wire' && status.current.running)" (click)="startThermometer()">Start measurement</button>
-        <button class="button button-secondary" [disabled]="status.combined || status.thermometer.running || status.thermometer.preview || (wireMode === '2-wire' && status.current.running)" (click)="startThermometer(true)">Start preview</button>
-        <button class="button button-danger" [disabled]="status.combined || (!status.thermometer.running && !status.thermometer.preview)" (click)="stopThermometer()">Stop</button>
-      </div>
-    </article>
+    <app-thermometer [status]="status" [settings]="settings" [tooltips]="tooltips"
+      [showTooltips]="settings['show_tooltip'] !== false"
+      [dmmResources]="dmmResources"
+      [sourceResources]="sourceResources" [probeNames]="probeNames" [probeCalibration]="probeCalibration()"
+      [thermometerResource]="thermometerResource" [sourceResource]="sourceResource" [wireMode]="wireMode"
+      (thermometerResourceChange)="thermometerResource = $event" (sourceResourceChange)="sourceResource = $event"
+      (wireModeChange)="wireMode = $event" (startMeasurement)="startThermometer($event)"
+      (stopMeasurement)="stopThermometer()">
+    </app-thermometer>
 
-    <article class="panel chart-panel">
+    <article class="panel chart-panel temperature-trend-panel">
       <div class="panel-heading">
         <div><p class="eyebrow">LIVE TELEMETRY</p><h3>Temperature trend</h3></div>
-        <span class="chart-unit">°C</span>
+        <span class="chart-unit">°C · Ω</span>
       </div>
-      <svg class="chart current-telemetry-chart" viewBox="0 0 790 400" role="img" aria-label="Live temperature chart with time and temperature axes">
+      <div class="chart-legend">
+        <span><i class="legend-line orange-line"></i>Temperature (°C)</span>
+        <span><i class="legend-line blue-line"></i>Resistance (Ω)</span>
+      </div>
+      <div class="chart-limit-controls">
+        <label class="chart-limit-toggle">
+          <input type="checkbox" [ngModel]="telemetryLimitsEnabled"
+            (ngModelChange)="onTelemetryLimitsEnabledChange($event)">
+          Set Y limits
+        </label>
+        <label>Temperature min
+          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="temperatureMinimumInput"
+            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
+            (keydown.enter)="applyTelemetryLimits()"
+            [attr.title]="settings['show_tooltip'] !== false ? tooltips['temperature_axis_min'] : null">
+        </label>
+        <label>Temperature max
+          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="temperatureMaximumInput"
+            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
+            (keydown.enter)="applyTelemetryLimits()"
+            [attr.title]="settings['show_tooltip'] !== false ? tooltips['temperature_axis_max'] : null">
+        </label>
+        <label>Resistance min
+          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="resistanceMinimumInput"
+            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
+            (keydown.enter)="applyTelemetryLimits()"
+            [attr.title]="settings['show_tooltip'] !== false ? tooltips['resistance_axis_min'] : null">
+        </label>
+        <label>Resistance max
+          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="resistanceMaximumInput"
+            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
+            (keydown.enter)="applyTelemetryLimits()"
+            [attr.title]="settings['show_tooltip'] !== false ? tooltips['resistance_axis_max'] : null">
+        </label>
+      </div>
+      @if (telemetryLimitsError) {
+        <div class="chart-limits-error" role="alert">{{ telemetryLimitsError }}</div>
+      }
+      <svg class="chart current-telemetry-chart temperature-trend-chart" viewBox="0 0 790 400" role="img" aria-label="Live temperature and resistance chart with time and value axes">
         @for (value of temperatureTelemetryTicks(); track $index) {
           <line class="grid-line" x1="60" x2="720" [attr.y1]="telemetryTickY($index)" [attr.y2]="telemetryTickY($index)"/>
           <text class="axis-label" x="54" [attr.y]="telemetryTickY($index) + 3" text-anchor="end">{{ formatValue(value, 2) }}</text>
         }
+        @for (value of resistanceTelemetryTicks(); track $index) {
+          <text class="axis-label" x="726" [attr.y]="telemetryTickY($index) + 3">{{ formatValue(value, 2) }}</text>
+        }
         <line class="chart-axis-line" x1="60" x2="60" y1="30" y2="330"/>
+        <line class="chart-axis-line" x1="720" x2="720" y1="30" y2="330"/>
         <line class="chart-axis-line" x1="60" x2="720" y1="330" y2="330"/>
         <polyline class="chart-line orange-stroke" [attr.points]="thermometerLine()"></polyline>
+        <polyline class="chart-line blue-stroke" [attr.points]="resistanceLine()"></polyline>
         <circle class="telemetry-current-marker" [attr.cx]="temperatureTelemetryMarkerX()" [attr.cy]="temperatureTelemetryMarkerY()" r="3.5"/>
+        <circle class="telemetry-voltage-marker" [attr.cx]="resistanceTelemetryMarkerX()" [attr.cy]="resistanceTelemetryMarkerY()" r="3.5"/>
         @for (value of temperatureTelemetryTimeTicks(); track $index) {
           <line class="chart-axis-line" [attr.x1]="temperatureTelemetryX(value)" [attr.x2]="temperatureTelemetryX(value)" y1="330" y2="335"/>
           <text class="axis-label" [attr.x]="temperatureTelemetryX(value)" y="350" text-anchor="middle">{{ formatValue(value, 2) }}</text>
         }
         <text class="axis-title" x="390" y="380" text-anchor="middle">Time (s)</text>
         <text class="axis-title" transform="rotate(-90 12 180)" x="12" y="180" text-anchor="middle">Temperature (°C)</text>
-        @if (!hasTemperatureTelemetry()) {
+        <text class="axis-title" transform="rotate(90 778 180)" x="778" y="180" text-anchor="middle">Resistance (Ω)</text>
+        @if (!hasThermometerTelemetry()) {
           <text class="chart-empty-label" x="390" y="180" text-anchor="middle">
-            {{ status.thermometer.running || status.thermometer.preview ? 'Waiting for temperature samples…' : 'Start a measurement to see the temperature trend.' }}
+            {{ status.thermometer.preview ? 'Preview readings are not plotted.' : status.thermometer.running ? 'Waiting for temperature samples…' : 'Start a measurement to see the temperature and resistance trends.' }}
           </text>
         }
       </svg>
@@ -142,7 +149,7 @@
       }
     </article>
 
-    <article class="panel chart-panel">
+    <article class="panel chart-panel current-trend-panel">
       <div class="panel-heading">
         <div><p class="eyebrow">LIVE TELEMETRY</p><h3>Current source trend</h3></div>
         <span class="chart-unit">A · V</span>
@@ -151,7 +158,7 @@
         <span><i class="legend-line orange-line"></i>Current (A)</span>
         <span><i class="legend-line blue-line"></i>Voltage (V)</span>
       </div>
-      <svg class="chart current-telemetry-chart" viewBox="0 0 790 400" role="img" aria-label="Live current and voltage chart with time and value axes">
+      <svg class="chart current-telemetry-chart current-trend-chart" viewBox="0 0 790 400" role="img" aria-label="Live current and voltage chart with time and value axes">
         @for (value of currentTelemetryTicks('current'); track $index) {
           <line class="grid-line" x1="60" x2="720" [attr.y1]="telemetryTickY($index)" [attr.y2]="telemetryTickY($index)"/>
           <text class="axis-label" x="54" [attr.y]="telemetryTickY($index) + 3" text-anchor="end">{{ formatValue(value, 4) }}</text>
@@ -194,73 +201,17 @@
       }
     </article>
 
-    <article class="panel source-panel">
-      <div class="panel-heading">
-        <div><p class="eyebrow">PROGRAMMABLE SOURCE</p><h3>Current cycle</h3></div>
-        <span class="pill" [class.pill-live]="status.current.running">{{ status.current.running ? 'RUNNING' : 'STANDBY' }}</span>
-      </div>
-      <label class="field wide"><span>Current source resource</span>
-        <select [(ngModel)]="currentResource">
-          @for (resource of sourceResources; track resource) { <option [value]="resource">{{ resource }}</option> }
-        </select>
-      </label>
-      <div class="source-readings">
-        <div><span>Current</span><strong>{{ formatValue(status.current.current, 4) }} A</strong></div>
-        <div><span>Voltage</span><strong>{{ formatValue(status.current.voltage, 4) }} V</strong></div>
-        <div><span>Resistance</span><strong>{{ formatValue(status.current.resistance, 2) }} Ω</strong></div>
-      </div>
-      <div class="button-row">
-        <button class="button button-primary" [disabled]="status.combined || status.current.running || (wireMode === '2-wire' && (status.thermometer.running || status.thermometer.preview))" (click)="startCurrent()">Start cycle</button>
-        <button class="button button-danger" [disabled]="status.combined || !status.current.running || (wireMode === '2-wire' && (status.thermometer.running || status.thermometer.preview))" (click)="stopCurrent()">Stop source</button>
-      </div>
-      <div class="cycle-waveform-preview">
-        <div class="sequence-heading">
-          <div><p class="eyebrow">PROGRAM PREVIEW</p><h4>Current waveform</h4></div>
-          <span class="chart-unit">A</span>
-        </div>
-        <svg class="chart current-telemetry-chart" viewBox="0 0 790 320" role="img" aria-label="Programmed current waveform with time and current axes">
-          <path class="grid-line" d="M30 30H780 M30 90H780 M30 150H780 M30 210H780 M30 270H780"/>
-          @for (value of cycleWaveformCurrentTicks(); track $index) {
-            <text class="axis-label" x="26" [attr.y]="cycleWaveformTickY(value) + 3" text-anchor="end">{{ formatValue(value, 4) }}</text>
-          }
-          <line class="chart-axis-line" x1="30" x2="30" y1="30" y2="270"/>
-          <line class="chart-axis-line" x1="30" x2="780" y1="270" y2="270"/>
-          <polyline class="chart-line purple-stroke" [attr.points]="cycleWaveformLine()"></polyline>
-          @for (value of cycleWaveformTimeTicks(); track $index) {
-            <line class="chart-axis-line" [attr.x1]="cycleWaveformX(value)" [attr.x2]="cycleWaveformX(value)" y1="270" y2="275"/>
-            <text class="axis-label" [attr.x]="cycleWaveformX(value)" y="290" text-anchor="middle">{{ formatValue(value, 1) }}</text>
-          }
-          <text class="axis-title" x="405" y="310" text-anchor="middle">Time (s)</text>
-          <text class="axis-title" transform="rotate(-90 12 150)" x="12" y="150" text-anchor="middle">Current (A)</text>
-        </svg>
-      </div>
-      <div class="sequence-editor">
-        <div class="sequence-heading">
-          <div><p class="eyebrow">CURRENT PROGRAM</p><h4>Cycle sequence</h4></div>
-          <button class="button button-secondary compact-button" [disabled]="status.current.running" (click)="addCycleStep()">Add step</button>
-        </div>
-        <div class="sequence-file-actions">
-          <label class="file-button">Import JSON
-            <input type="file" accept=".json,application/json" (change)="onCycleSequenceFile($event)">
-          </label>
-          <button class="text-button" (click)="exportCycleSequence()">Export JSON</button>
-        </div>
-        @for (step of cycleSequence; track $index; let stepIndex = $index) {
-          <div class="sequence-row">
-            <span class="step-number">{{ stepIndex === 0 ? 'Offset' : stepIndex }}</span>
-            <label><span>Current A</span><input type="number" step="0.001" [(ngModel)]="step.current"></label>
-            <label><span>Duration s</span><input type="number" min="0.001" step="0.1" [(ngModel)]="step.duration"></label>
-            <label><span>Digital I/O</span><select [(ngModel)]="step.digital_io"><option value="low">Low</option><option value="high">High</option></select></label>
-            @if (stepIndex > 0) {
-              <button class="remove-step" [disabled]="status.current.running || cycleSequence.length <= 2" (click)="removeCycleStep(stepIndex)" [attr.aria-label]="'Remove step ' + stepIndex">×</button>
-            }
-          </div>
-        } @empty {
-          <div class="empty-state">No cycle program configured.</div>
-        }
-        <button class="button button-secondary save-sequence" [disabled]="status.current.running" (click)="saveCycleSequence()">Save cycle program</button>
-      </div>
-    </article>
+    <app-current-cycle [status]="status" [settings]="settings" [tooltips]="tooltips"
+      [showTooltips]="settings['show_tooltip'] !== false"
+      [sourceResources]="sourceResources"
+      [currentResource]="currentResource" [wireMode]="wireMode" [cycleSequence]="cycleSequence"
+      [cycleSequenceDraft]="cycleSequenceDraft" (currentResourceChange)="currentResource = $event"
+      (startCycle)="startCurrent()" (stopCycle)="stopCurrent()"
+      (openCycleSequence)="openCycleSequenceDialog($event)" (importCycleSequence)="onCycleSequenceFile($event)"
+      (exportCycleSequence)="exportCycleSequence()" (addStep)="addCycleStep()"
+      (removeStep)="removeCycleStep($event)" (moveStep)="moveCycleStep($event.index, $event.offset)"
+      (saveCycleSequence)="saveCycleSequence($event)">
+    </app-current-cycle>
 
     <article class="panel recent-panel">
       <div class="panel-heading">
@@ -280,4 +231,5 @@
       </div>
     </article>
   </div>
+
 </section>

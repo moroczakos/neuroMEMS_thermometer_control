@@ -8,7 +8,7 @@ import { Probe, Settings } from '../models';
   standalone: true,
   imports: [FormsModule],
   templateUrl: './recalibration.component.html',
-  styleUrl: '../app.component.css',
+  styleUrls: ['../app.component.css', './recalibration.component.css'],
   encapsulation: ViewEncapsulation.None,
 })
 export class RecalibrationComponent {

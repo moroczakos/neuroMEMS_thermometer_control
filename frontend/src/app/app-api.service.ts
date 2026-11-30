@@ -8,6 +8,7 @@ import {
   Probe,
   Settings,
   AnalysisResult,
+  Tooltips,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +33,10 @@ export class AppApiService {
     return this.http.get<{ resources: string[] }>('/api/resources').pipe(
       tap((result) => this.resources$.next(result.resources)),
     );
+  }
+
+  loadTooltips(): Observable<Tooltips> {
+    return this.http.get<Tooltips>('/api/tooltips');
   }
 
   loadProbes(): void {

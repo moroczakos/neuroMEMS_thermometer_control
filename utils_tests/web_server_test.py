@@ -115,6 +115,24 @@ def test_bridge_settings_persist_cycle_program_and_boolean_values(tmp_path):
     assert updated["cycle_sequence"] == cycle_sequence
 
 
+def test_bridge_loads_tooltips_from_configured_file(tmp_path):
+    shutil.copytree("input_files", tmp_path / "input_files")
+    bridge = AngularBridge(tmp_path)
+
+    tooltips = bridge.get_tooltips()
+
+    assert tooltips["thermometer_start_btn"].startswith("Start the 'Thermometer app'")
+
+
+def test_thermometer_preview_samples_are_not_added_to_plot_history(tmp_path):
+    shutil.copytree("input_files", tmp_path / "input_files")
+    bridge = AngularBridge(tmp_path)
+
+    bridge.record_update("thermometer", (False, True, 1.0, 100.0, 20.0))
+
+    assert bridge.data["thermometer"]["points"] == []
+
+
 def test_bridge_settings_persist_input_output_and_log_folders(tmp_path):
     shutil.copytree("input_files", tmp_path / "input_files")
     bridge = AngularBridge(tmp_path)

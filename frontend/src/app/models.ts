@@ -55,4 +55,5 @@ export interface CycleStep {
 }
 
 export type Settings = Record<string, string | number | boolean | CycleStep[]>;
+export type Tooltips = Record<string, string>;
 export type ViewName = 'station' | 'plotter' | 'recalibration' | 'settings';

@@ -1,17 +1,20 @@
 import { Component, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppApiService } from '../app-api.service';
-import { AppStatus, CycleStep, MeasurementPoint, Probe, Settings } from '../models';
+import { AppStatus, CycleStep, MeasurementPoint, Probe, Settings, Tooltips } from '../models';
+import { CurrentCycleComponent } from '../current-cycle/current-cycle.component';
+import { ThermometerComponent } from '../thermometer/thermometer.component';
 
-type TelemetrySeries = 'temperature' | 'current' | 'voltage';
+type TelemetrySeries = 'temperature' | 'resistance' | 'current' | 'voltage';
 type TelemetrySample = { time: number; value: number };
+type AxisLimits = { minimum: number | null; maximum: number | null };
 
 @Component({
   selector: 'app-station',
   standalone: true,
-  imports: [FormsModule],
+  imports: [CurrentCycleComponent, FormsModule, ThermometerComponent],
   templateUrl: './station.component.html',
-  styleUrl: '../app.component.css',
+  styleUrls: ['../app.component.css', './station.component.css'],
   encapsulation: ViewEncapsulation.None,
 })
 export class StationComponent {
@@ -25,9 +28,11 @@ export class StationComponent {
     logs: [],
   };
   settings: Settings = {};
+  tooltips: Tooltips = {};
   probes: Record<string, Probe> = {};
   probeNames: string[] = [];
   cycleSequence: CycleStep[] = [];
+  cycleSequenceDraft: CycleStep[] = [];
   thermometerResource = '';
   sourceResource = '';
   currentResource = '';
@@ -37,10 +42,22 @@ export class StationComponent {
   combinedBusy = false;
   temperatureViewOffset = 0;
   currentViewOffset = 0;
+  telemetryLimitsEnabled = false;
+  temperatureMinimumInput = '';
+  temperatureMaximumInput = '';
+  resistanceMinimumInput = '';
+  resistanceMaximumInput = '';
+  telemetryLimitsError = '';
+  private temperatureLimits: AxisLimits = { minimum: null, maximum: null };
+  private resistanceLimits: AxisLimits = { minimum: null, maximum: null };
   private thermometerHistory: MeasurementPoint[] = [];
   private currentHistory: MeasurementPoint[] = [];
 
   constructor(private readonly api: AppApiService) {
+    this.api.loadTooltips().subscribe({
+      next: (tooltips) => (this.tooltips = tooltips),
+      error: (error: unknown) => this.showError(error),
+    });
     this.api.status$.subscribe((status) => {
       const previousThermometerActive = this.status.thermometer.running || this.status.thermometer.preview;
       const thermometerActive = status.thermometer.running || status.thermometer.preview;
@@ -141,13 +158,26 @@ export class StationComponent {
   }
 
   addCycleStep(): void {
-    this.cycleSequence = [...this.cycleSequence, { current: 0.001, duration: 1, digital_io: 'low' }];
+    this.cycleSequenceDraft = [...this.cycleSequenceDraft, { current: 0.001, duration: 1, digital_io: 'low' }];
   }
 
   removeCycleStep(index: number): void {
-    if (index > 0 && this.cycleSequence.length > 2) {
-      this.cycleSequence = this.cycleSequence.filter((_, stepIndex) => stepIndex !== index);
+    if (index > 0 && this.cycleSequenceDraft.length > 2) {
+      this.cycleSequenceDraft = this.cycleSequenceDraft.filter((_, stepIndex) => stepIndex !== index);
     }
+  }
+
+  moveCycleStep(index: number, offset: -1 | 1): void {
+    const targetIndex = index + offset;
+    if (index <= 0 || targetIndex <= 0 || targetIndex >= this.cycleSequenceDraft.length) return;
+    const reordered = [...this.cycleSequenceDraft];
+    [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
+    this.cycleSequenceDraft = reordered;
+  }
+
+  openCycleSequenceDialog(dialog: HTMLDialogElement): void {
+    this.cycleSequenceDraft = this.cycleSequence.map((step) => ({ ...step }));
+    dialog.showModal();
   }
 
   async onCycleSequenceFile(event: Event): Promise<void> {
@@ -156,7 +186,7 @@ export class StationComponent {
     try {
       const sequence = this.validCycleSequence(JSON.parse(await file.text()));
       if (!sequence) throw new Error('JSON must contain an offset followed by one or more valid steps.');
-      this.cycleSequence = sequence;
+      this.cycleSequenceDraft = sequence;
       this.showSuccess('Cycle sequence loaded.');
     } catch (error) {
       this.showError(error);
@@ -164,20 +194,24 @@ export class StationComponent {
   }
 
   exportCycleSequence(): void {
-    const blob = new Blob([JSON.stringify(this.cycleSequence, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(this.cycleSequenceDraft, null, 2)], { type: 'application/json' });
     this.downloadBlob(blob, 'cycle_sequence.json');
   }
 
-  saveCycleSequence(): void {
+  saveCycleSequence(dialog?: HTMLDialogElement): void {
     const editable: Settings = {};
     for (const key of ['selected_output_folder', 'show_tooltip', 'enable_digital_io', 'max_points_to_plot',
       'max_queue_size', 'interval', 'avg_count', 'wire_mode', 'probe', 'cycles']) {
       const value = this.settings[key];
       if (value !== undefined) editable[key] = value;
     }
-    editable['cycle_sequence'] = this.cycleSequence;
+    editable['cycle_sequence'] = this.cycleSequenceDraft;
     this.api.saveSettings(editable).subscribe({
-      next: () => this.showSuccess('Cycle sequence saved.'),
+      next: () => {
+        this.cycleSequence = this.cycleSequenceDraft.map((step) => ({ ...step }));
+        dialog?.close();
+        this.showSuccess('Cycle sequence saved.');
+      },
       error: (error: unknown) => this.showError(error),
     });
   }
@@ -215,6 +249,31 @@ export class StationComponent {
     return Array.from({ length: 5 }, (_, index) => low + ((high - low) * index) / 4);
   }
 
+  resistanceLine(): string {
+    return this.telemetryLine('resistance');
+  }
+
+  hasThermometerTelemetry(): boolean {
+    return this.telemetrySamples('temperature').length > 0 || this.telemetrySamples('resistance').length > 0;
+  }
+
+  resistanceTelemetryTicks(): number[] {
+    const [low, high] = this.telemetryValueRange('resistance');
+    return Array.from({ length: 5 }, (_, index) => high - ((high - low) * index) / 4);
+  }
+
+  resistanceTelemetryMarkerX(): number {
+    const samples = this.telemetrySamples('resistance');
+    return samples.length ? this.temperatureTelemetryX(samples[samples.length - 1].time) : -100;
+  }
+
+  resistanceTelemetryMarkerY(): number {
+    const samples = this.telemetrySamples('resistance');
+    if (!samples.length) return -100;
+    const [low, high] = this.telemetryValueRange('resistance');
+    return 30 + ((high - samples[samples.length - 1].value) / (high - low)) * 300;
+  }
+
   temperatureTimelineMaxOffset(): number {
     return Math.max(this.thermometerHistory.length - this.plotWindowSize(), 0);
   }
@@ -250,6 +309,45 @@ export class StationComponent {
   temperatureTelemetryX(time: number): number {
     const [low, high] = this.temperatureTelemetryTimeRange();
     return 60 + ((time - low) / (high - low)) * 660;
+  }
+
+  resistanceTelemetryY(value: number): number {
+    const [low, high] = this.telemetryValueRange('resistance');
+    return 30 + ((high - value) / (high - low)) * 300;
+  }
+
+  onTelemetryLimitsEnabledChange(enabled: boolean): void {
+    this.telemetryLimitsEnabled = enabled;
+    if (enabled) {
+      this.applyTelemetryLimits();
+      return;
+    }
+    this.temperatureLimits = { minimum: null, maximum: null };
+    this.resistanceLimits = { minimum: null, maximum: null };
+    this.telemetryLimitsError = '';
+  }
+
+  applyTelemetryLimits(): void {
+    if (!this.telemetryLimitsEnabled) return;
+
+    const temperatureMinimum = this.parseAxisLimit(this.temperatureMinimumInput);
+    const temperatureMaximum = this.parseAxisLimit(this.temperatureMaximumInput);
+    const resistanceMinimum = this.parseAxisLimit(this.resistanceMinimumInput);
+    const resistanceMaximum = this.parseAxisLimit(this.resistanceMaximumInput);
+    if (temperatureMinimum === undefined || temperatureMaximum === undefined
+      || resistanceMinimum === undefined || resistanceMaximum === undefined) {
+      this.telemetryLimitsError = 'Limits must be numbers, or empty for automatic.';
+      return;
+    }
+    if ((temperatureMinimum !== null && temperatureMaximum !== null && temperatureMinimum >= temperatureMaximum)
+      || (resistanceMinimum !== null && resistanceMaximum !== null && resistanceMinimum >= resistanceMaximum)) {
+      this.telemetryLimitsError = 'Each minimum must be smaller than its maximum.';
+      return;
+    }
+
+    this.temperatureLimits = { minimum: temperatureMinimum, maximum: temperatureMaximum };
+    this.resistanceLimits = { minimum: resistanceMinimum, maximum: resistanceMaximum };
+    this.telemetryLimitsError = '';
   }
 
   temperatureTelemetryY(value: number): number {
@@ -324,16 +422,23 @@ export class StationComponent {
   private telemetryLine(series: TelemetrySeries): string {
     return this.telemetrySamples(series)
       .map((sample) => {
-        const x = series === 'temperature' ? this.temperatureTelemetryX(sample.time) : this.currentTelemetryX(sample.time);
-        const y = series === 'temperature' ? this.temperatureTelemetryY(sample.value) : this.currentTelemetryY(sample.value, series);
+        const x = series === 'temperature' || series === 'resistance'
+          ? this.temperatureTelemetryX(sample.time)
+          : this.currentTelemetryX(sample.time);
+        const y = series === 'temperature'
+          ? this.temperatureTelemetryY(sample.value)
+          : series === 'resistance'
+            ? this.resistanceTelemetryY(sample.value)
+            : this.currentTelemetryY(sample.value, series);
         return `${x},${y}`;
       })
       .join(' ');
   }
 
   private telemetrySamples(series: TelemetrySeries): TelemetrySample[] {
-    const history = series === 'temperature' ? this.thermometerHistory : this.currentHistory;
-    const viewOffset = series === 'temperature' ? this.temperatureViewOffset : this.currentViewOffset;
+    const thermometerSeries = series === 'temperature' || series === 'resistance';
+    const history = thermometerSeries ? this.thermometerHistory : this.currentHistory;
+    const viewOffset = thermometerSeries ? this.temperatureViewOffset : this.currentViewOffset;
     const end = history.length - Math.min(viewOffset, Math.max(history.length - this.plotWindowSize(), 0));
     const start = Math.max(0, end - this.plotWindowSize());
     const samples = history.slice(start, end).flatMap((point) => {
@@ -343,7 +448,7 @@ export class StationComponent {
         ? [{ time: point.time, value }]
         : [];
     });
-    if (samples.length || series === 'temperature' || this.status.current.running) return samples;
+    if (samples.length || thermometerSeries || this.status.current.running) return samples;
 
     const value = this.status.current[series];
     if (typeof value !== 'number' || !Number.isFinite(value)) return [];
@@ -371,7 +476,10 @@ export class StationComponent {
   }
 
   private temperatureTelemetryTimeRange(): [number, number] {
-    return this.sampleTimeRange(this.telemetrySamples('temperature'));
+    return this.sampleTimeRange([
+      ...this.telemetrySamples('temperature'),
+      ...this.telemetrySamples('resistance'),
+    ]);
   }
 
   private sampleTimeRange(samples: TelemetrySample[]): [number, number] {
@@ -384,79 +492,36 @@ export class StationComponent {
 
   private telemetryValueRange(series: TelemetrySeries): [number, number] {
     const values = this.telemetrySamples(series).map((sample) => sample.value);
-    if (!values.length) return [0, 1];
-    const low = Math.min(...values);
-    const high = Math.max(...values);
-    const padding = high === low ? Math.max(Math.abs(high) * 0.05, 0.001) : (high - low) * 0.1;
-    return [low - padding, high + padding];
+    const low = values.length ? Math.min(...values) : 0;
+    const high = values.length ? Math.max(...values) : 1;
+    const padding = !values.length
+      ? 0
+      : high === low
+        ? Math.max(Math.abs(high) * 0.05, 0.001)
+        : (high - low) * 0.1;
+    const automaticLow = low - padding;
+    const automaticHigh = high + padding;
+    const limits = series === 'temperature'
+      ? this.temperatureLimits
+      : series === 'resistance'
+        ? this.resistanceLimits
+        : undefined;
+    if (!limits) return [automaticLow, automaticHigh];
+
+    const minimum = limits.minimum ?? automaticLow;
+    const maximum = limits.maximum ?? automaticHigh;
+    if (minimum < maximum) return [minimum, maximum];
+    const adjustedPadding = Math.max(Math.abs(minimum) * 0.05, 0.001);
+    return limits.minimum !== null
+      ? [minimum, minimum + adjustedPadding]
+      : [maximum - adjustedPadding, maximum];
   }
 
-  cycleWaveformLine(): string {
-    const waveform = this.programmedCurrentWaveform();
-    if (!waveform || waveform.points.length < 2) return '';
-    const currents = waveform.points.map((point) => point.current);
-    const low = Math.min(...currents);
-    const high = Math.max(...currents);
-    const span = high - low;
-    return waveform.points.map((point) => {
-      const x = 30 + (point.time / waveform.duration) * 750;
-      const y = span === 0 ? 150 : 266 - ((point.current - low) / span) * 240;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-  }
-
-  cycleWaveformCurrentTicks(): number[] {
-    if (!this.cycleSequence.every((step) =>
-      Number.isFinite(step.current) && Number.isFinite(step.duration) && step.duration > 0)) return [];
-    const currents = this.cycleSequence.map((step) => step.current);
-    if (!currents.length) return [];
-    const low = Math.min(...currents);
-    const high = Math.max(...currents);
-    return low === high ? [high] : [high, (low + high) / 2, low];
-  }
-
-  cycleWaveformTickY(current: number): number {
-    const ticks = this.cycleWaveformCurrentTicks();
-    if (ticks.length < 2) return 150;
-    const high = ticks[0];
-    const low = ticks[ticks.length - 1];
-    return 266 - ((current - low) / (high - low)) * 240;
-  }
-
-  cycleWaveformDuration(): number {
-    return this.programmedCurrentWaveform()?.duration ?? 0;
-  }
-
-  cycleWaveformTimeTicks(): number[] {
-    const duration = this.cycleWaveformDuration();
-    return duration > 0 ? [0, duration / 2, duration] : [];
-  }
-
-  cycleWaveformX(time: number): number {
-    const duration = this.cycleWaveformDuration();
-    return duration > 0 ? 30 + (time / duration) * 750 : 30;
-  }
-
-  private programmedCurrentWaveform(): { points: { time: number; current: number }[]; duration: number } | undefined {
-    if (this.cycleSequence.length < 2) return undefined;
-    if (!this.cycleSequence.every((step) =>
-      Number.isFinite(step.current) && Number.isFinite(step.duration) && step.duration > 0)) return undefined;
-    const cycles = Number(this.settings['cycles'] ?? 1);
-    if (!Number.isInteger(cycles) || cycles < 1) return undefined;
-
-    const points: { time: number; current: number }[] = [];
-    let time = 0;
-    const appendStep = (step: CycleStep): void => {
-      points.push({ time, current: step.current });
-      time += step.duration;
-      points.push({ time, current: step.current });
-    };
-
-    appendStep(this.cycleSequence[0]);
-    for (let cycle = 0; cycle < cycles; cycle += 1) {
-      for (const step of this.cycleSequence.slice(1)) appendStep(step);
-    }
-    return { points, duration: time };
+  private parseAxisLimit(value: string): number | null | undefined {
+    const normalized = value.trim().replace(',', '.');
+    if (!normalized) return null;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : undefined;
   }
 
   private validCycleSequence(value: unknown): CycleStep[] | undefined {

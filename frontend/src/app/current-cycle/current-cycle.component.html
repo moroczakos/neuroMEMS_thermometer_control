@@ -1,0 +1,109 @@
+<article class="panel source-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">PROGRAMMABLE SOURCE</p><h3>Current cycle</h3></div>
+    <span class="pill" [class.pill-live]="status.current.running">{{ status.current.running ? 'RUNNING' : 'STANDBY' }}</span>
+  </div>
+  <label class="field wide"><span>Current source resource</span>
+    <select [ngModel]="currentResource" (ngModelChange)="currentResourceChange.emit($event)"
+      [attr.title]="showTooltips ? tooltips['current_resource'] : null">
+      @for (resource of sourceResources; track resource) { <option [value]="resource">{{ resource }}</option> }
+    </select>
+  </label>
+  <div class="source-readings">
+    <div><span>Current</span><strong>{{ formatValue(status.current.current, 4) }} A</strong></div>
+    <div><span>Voltage</span><strong>{{ formatValue(status.current.voltage, 4) }} V</strong></div>
+    <div><span>Resistance</span><strong>{{ formatValue(status.current.resistance, 2) }} Ω</strong></div>
+  </div>
+  <div class="button-row">
+    <button class="button button-primary" [disabled]="status.combined || status.current.running || (wireMode === '2-wire' && (status.thermometer.running || status.thermometer.preview))"
+      (click)="startCycle.emit()" [attr.title]="showTooltips ? tooltips['current_start_btn'] : null">Start cycle</button>
+    <button class="button button-danger" [disabled]="status.combined || !status.current.running || (wireMode === '2-wire' && (status.thermometer.running || status.thermometer.preview))"
+      (click)="stopCycle.emit()" [attr.title]="showTooltips ? tooltips['current_stop_btn'] : null">Stop source</button>
+  </div>
+  <div class="cycle-waveform-preview">
+    <div class="sequence-heading">
+      <div><p class="eyebrow">PROGRAM PREVIEW</p><h4>Current waveform</h4></div>
+      <span class="chart-unit">A</span>
+    </div>
+    @if (cycleDigitalIoIntervals().length) {
+      <div class="cycle-waveform-legend"><i></i>Digital I/O HIGH</div>
+    }
+    <svg class="chart current-telemetry-chart" viewBox="0 0 790 320" role="img" aria-label="Programmed current waveform with time and current axes"
+      [attr.title]="showTooltips ? tooltips['preview_canvas_widget'] : null">
+      <path class="grid-line" d="M30 30H780 M30 90H780 M30 150H780 M30 210H780 M30 270H780"/>
+      @for (interval of cycleDigitalIoIntervals(); track $index) {
+        <rect class="digital-io-high-period" [attr.x]="cycleWaveformX(interval.start)" [attr.y]="30"
+          [attr.width]="cycleWaveformX(interval.end) - cycleWaveformX(interval.start)" height="240"/>
+      }
+      @for (value of cycleWaveformCurrentTicks(); track $index) {
+        <text class="axis-label" x="26" [attr.y]="cycleWaveformTickY(value) + 3" text-anchor="end">{{ formatValue(value, 4) }}</text>
+      }
+      <line class="chart-axis-line" x1="30" x2="30" y1="30" y2="270"/>
+      <line class="chart-axis-line" x1="30" x2="780" y1="270" y2="270"/>
+      <polyline class="chart-line purple-stroke" [attr.points]="cycleWaveformLine()"></polyline>
+      @for (value of cycleWaveformTimeTicks(); track $index) {
+        <line class="chart-axis-line" [attr.x1]="cycleWaveformX(value)" [attr.x2]="cycleWaveformX(value)" y1="270" y2="275"/>
+        <text class="axis-label" [attr.x]="cycleWaveformX(value)" y="290" text-anchor="middle">{{ formatValue(value, 1) }}</text>
+      }
+      <text class="axis-title" x="405" y="310" text-anchor="middle">Time (s)</text>
+      <text class="axis-title" transform="rotate(-90 12 150)" x="12" y="150" text-anchor="middle">Current (A)</text>
+    </svg>
+  </div>
+  <button class="button button-secondary edit-sequence-button" [disabled]="status.combined || status.current.running"
+    [attr.title]="showTooltips ? tooltips['edit_cycle_button'] : null"
+    (click)="openCycleSequence.emit(cycleSequenceDialog)">Edit cycle sequence</button>
+</article>
+
+<dialog class="cycle-sequence-dialog" #cycleSequenceDialog>
+  <div class="dialog-header" [attr.title]="showTooltips ? tooltips['cycle_sequence_editor'] : null">
+    <div>
+      <p class="eyebrow">CURRENT PROGRAM</p>
+      <h3>Cycle sequence editor</h3>
+    </div>
+    <button class="dialog-close" type="button" (click)="cycleSequenceDialog.close()" aria-label="Close cycle sequence editor"
+      [attr.title]="showTooltips ? tooltips['dialog_close'] : null">×</button>
+  </div>
+
+  <div class="sequence-file-actions">
+    <label class="file-button">Import JSON
+      <input type="file" accept=".json,application/json" (change)="importCycleSequence.emit($event)"
+        [attr.title]="showTooltips ? tooltips['import_cycle_sequence'] : null">
+    </label>
+    <button class="text-button" type="button" (click)="exportCycleSequence.emit()"
+      [attr.title]="showTooltips ? tooltips['export_cycle_sequence'] : null">Export JSON</button>
+    <button class="button button-secondary compact-button" type="button" [disabled]="status.current.running" (click)="addStep.emit()"
+      [attr.title]="showTooltips ? tooltips['add_cycle_step'] : null">Add step</button>
+  </div>
+
+  <div class="sequence-editor">
+    @for (step of cycleSequenceDraft; track $index; let stepIndex = $index) {
+      <div class="sequence-row">
+        <span class="step-number">{{ stepIndex === 0 ? 'Offset' : stepIndex }}</span>
+        <label><span>Current A</span><input type="number" step="0.001" [(ngModel)]="step.current"
+          [attr.title]="showTooltips ? tooltips['step_current'] : null"></label>
+        <label><span>Duration s</span><input type="number" min="0.001" step="0.1" [(ngModel)]="step.duration"
+          [attr.title]="showTooltips ? tooltips['step_duration'] : null"></label>
+        <label><span>Digital I/O</span><select [(ngModel)]="step.digital_io"
+          [attr.title]="showTooltips ? tooltips['step_digital_io'] : null"><option value="low">Low</option><option value="high">High</option></select></label>
+        @if (stepIndex > 0) {
+          <div class="sequence-step-actions">
+            <button class="move-step" type="button" [disabled]="stepIndex === 1" (click)="moveStep.emit({ index: stepIndex, offset: -1 })"
+              [attr.aria-label]="'Move step ' + stepIndex + ' up'" [attr.title]="showTooltips ? tooltips['move_cycle_step_up'] : null">↑</button>
+            <button class="move-step" type="button" [disabled]="stepIndex === cycleSequenceDraft.length - 1" (click)="moveStep.emit({ index: stepIndex, offset: 1 })"
+              [attr.aria-label]="'Move step ' + stepIndex + ' down'" [attr.title]="showTooltips ? tooltips['move_cycle_step_down'] : null">↓</button>
+            <button class="remove-step" type="button" [disabled]="status.current.running || cycleSequenceDraft.length <= 2" (click)="removeStep.emit(stepIndex)"
+              [attr.aria-label]="'Remove step ' + stepIndex" [attr.title]="showTooltips ? tooltips['remove_cycle_step'] : null">×</button>
+          </div>
+        }
+      </div>
+    } @empty {
+      <div class="empty-state">No cycle program configured.</div>
+    }
+  </div>
+
+  <div class="dialog-actions">
+    <button class="button button-secondary" type="button" (click)="cycleSequenceDialog.close()">Cancel</button>
+    <button class="button button-primary" type="button" [disabled]="status.current.running" (click)="saveCycleSequence.emit(cycleSequenceDialog)"
+      [attr.title]="showTooltips ? tooltips['save_cycle_sequence'] : null">Save cycle program</button>
+  </div>
+</dialog>

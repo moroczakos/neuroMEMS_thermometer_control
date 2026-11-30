@@ -1,0 +1,58 @@
+<article class="panel thermometer-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">TEMPERATURE MEASUREMENT</p><h3>Thermometer</h3></div>
+    <span class="pill" [class.pill-live]="status.thermometer.running || status.thermometer.preview">
+      {{ status.thermometer.running ? 'MEASURING' : status.thermometer.preview ? 'PREVIEW' : 'STANDBY' }}
+    </span>
+  </div>
+  <div class="form-grid">
+    <label class="field wide"><span>Digital multimeter resource</span>
+      <select [ngModel]="thermometerResource" (ngModelChange)="thermometerResourceChange.emit($event)"
+        [attr.title]="showTooltips ? tooltips['thermometer_resource'] : null">
+        @for (resource of dmmResources; track resource) { <option [value]="resource">{{ resource }}</option> }
+      </select>
+    </label>
+    <label class="field"><span>Thermoprobe</span>
+      <select [(ngModel)]="settings['probe']"
+        [attr.title]="showTooltips ? tooltips['thermoprobe_label'] : null">
+        @for (probe of probeNames; track probe) { <option [value]="probe">{{ probe }}</option> }
+      </select>
+    </label>
+    <label class="field"><span>Resistance mode</span>
+      <select [ngModel]="wireMode" (ngModelChange)="wireModeChange.emit($event)"
+        [attr.title]="showTooltips ? tooltips['wire_mode_label'] : null">
+        <option value="2-wire">2-wire</option>
+        <option value="4-wire">4-wire</option>
+      </select>
+    </label>
+    @if (wireMode === '2-wire') {
+      <label class="field wide"><span>Current source resource</span>
+        <select [ngModel]="sourceResource" (ngModelChange)="sourceResourceChange.emit($event)"
+          [attr.title]="showTooltips ? tooltips['thermometer_source_resource'] : null">
+          @for (resource of sourceResources; track resource) { <option [value]="resource">{{ resource }}</option> }
+        </select>
+      </label>
+    }
+    <label class="field"><span>Interval (seconds)</span>
+      <input type="number" min="0.001" step="0.01" [(ngModel)]="settings['interval']"
+        [attr.title]="showTooltips ? tooltips['interval_label'] : null">
+    </label>
+    <label class="field"><span>Average count</span>
+      <input type="number" min="1" step="1" [(ngModel)]="settings['avg_count']"
+        [attr.title]="showTooltips ? tooltips['average_label'] : null">
+    </label>
+  </div>
+  <div class="calibration-strip">
+    <span>R₀ <strong>{{ probeCalibration?.R0 ?? '—' }} Ω</strong></span>
+    <span>TCR <strong>{{ probeCalibration?.TCR ?? '—' }} °C⁻¹</strong></span>
+    <span>Live temperature <strong class="accent-text">{{ formatValue(status.thermometer.temperature) }} °C</strong></span>
+  </div>
+  <div class="button-row">
+    <button class="button button-primary" [disabled]="status.combined || status.thermometer.running || status.thermometer.preview || (wireMode === '2-wire' && status.current.running)"
+      (click)="startMeasurement.emit(false)" [attr.title]="showTooltips ? tooltips['thermometer_start_btn'] : null">Start measurement</button>
+    <button class="button button-secondary" [disabled]="status.combined || status.thermometer.running || status.thermometer.preview || (wireMode === '2-wire' && status.current.running)"
+      (click)="startMeasurement.emit(true)" [attr.title]="showTooltips ? tooltips['preview_start_button'] : null">Start preview</button>
+    <button class="button button-danger" [disabled]="status.combined || (!status.thermometer.running && !status.thermometer.preview)"
+      (click)="stopMeasurement.emit()" [attr.title]="showTooltips ? tooltips['thermometer_stop_btn'] : null">Stop</button>
+  </div>
+</article>

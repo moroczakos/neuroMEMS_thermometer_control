@@ -8,7 +8,7 @@ import { AnalysisResult, PlotResult } from '../models';
   standalone: true,
   imports: [FormsModule],
   templateUrl: './plotter.component.html',
-  styleUrl: '../app.component.css',
+  styleUrls: ['../app.component.css', './plotter.component.css'],
   encapsulation: ViewEncapsulation.None,
 })
 export class PlotterComponent {

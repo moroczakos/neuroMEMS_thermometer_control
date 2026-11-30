@@ -8,7 +8,7 @@ import { Settings } from '../models';
   standalone: true,
   imports: [FormsModule],
   templateUrl: './settings.component.html',
-  styleUrl: '../app.component.css',
+  styleUrls: ['../app.component.css', './settings.component.css'],
   encapsulation: ViewEncapsulation.None,
 })
 export class SettingsComponent {
