@@ -67,169 +67,33 @@
       (stopMeasurement)="stopThermometer()">
     </app-thermometer>
 
-    <article class="panel chart-panel temperature-trend-panel">
-      <div class="panel-heading">
-        <div><p class="eyebrow">LIVE TELEMETRY</p><h3>Temperature trend</h3></div>
-        <span class="chart-unit">°C · Ω</span>
-      </div>
-      <div class="chart-legend">
-        <span><i class="legend-line orange-line"></i>Temperature (°C)</span>
-        <span><i class="legend-line blue-line"></i>Resistance (Ω)</span>
-      </div>
-      <div class="chart-limit-controls">
-        <label class="chart-limit-toggle">
-          <input type="checkbox" [ngModel]="telemetryLimitsEnabled"
-            (ngModelChange)="onTelemetryLimitsEnabledChange($event)">
-          Set Y limits
-        </label>
-        <label>Temperature min
-          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="temperatureMinimumInput"
-            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
-            (keydown.enter)="applyTelemetryLimits()"
-            [attr.title]="settings['show_tooltip'] !== false ? tooltips['temperature_axis_min'] : null">
-        </label>
-        <label>Temperature max
-          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="temperatureMaximumInput"
-            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
-            (keydown.enter)="applyTelemetryLimits()"
-            [attr.title]="settings['show_tooltip'] !== false ? tooltips['temperature_axis_max'] : null">
-        </label>
-        <label>Resistance min
-          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="resistanceMinimumInput"
-            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
-            (keydown.enter)="applyTelemetryLimits()"
-            [attr.title]="settings['show_tooltip'] !== false ? tooltips['resistance_axis_min'] : null">
-        </label>
-        <label>Resistance max
-          <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="resistanceMaximumInput"
-            [disabled]="!telemetryLimitsEnabled" (change)="applyTelemetryLimits()"
-            (keydown.enter)="applyTelemetryLimits()"
-            [attr.title]="settings['show_tooltip'] !== false ? tooltips['resistance_axis_max'] : null">
-        </label>
-      </div>
-      @if (telemetryLimitsError) {
-        <div class="chart-limits-error" role="alert">{{ telemetryLimitsError }}</div>
-      }
-      <svg class="chart current-telemetry-chart temperature-trend-chart" viewBox="0 0 790 400" role="img" aria-label="Live temperature and resistance chart with time and value axes">
-        @for (value of temperatureTelemetryTicks(); track $index) {
-          <line class="grid-line" x1="60" x2="720" [attr.y1]="telemetryTickY($index)" [attr.y2]="telemetryTickY($index)"/>
-          <text class="axis-label" x="54" [attr.y]="telemetryTickY($index) + 3" text-anchor="end">{{ formatValue(value, 2) }}</text>
-        }
-        @for (value of resistanceTelemetryTicks(); track $index) {
-          <text class="axis-label" x="726" [attr.y]="telemetryTickY($index) + 3">{{ formatValue(value, 2) }}</text>
-        }
-        <line class="chart-axis-line" x1="60" x2="60" y1="30" y2="330"/>
-        <line class="chart-axis-line" x1="720" x2="720" y1="30" y2="330"/>
-        <line class="chart-axis-line" x1="60" x2="720" y1="330" y2="330"/>
-        <polyline class="chart-line orange-stroke" [attr.points]="thermometerLine()"></polyline>
-        <polyline class="chart-line blue-stroke" [attr.points]="resistanceLine()"></polyline>
-        <circle class="telemetry-current-marker" [attr.cx]="temperatureTelemetryMarkerX()" [attr.cy]="temperatureTelemetryMarkerY()" r="3.5"/>
-        <circle class="telemetry-voltage-marker" [attr.cx]="resistanceTelemetryMarkerX()" [attr.cy]="resistanceTelemetryMarkerY()" r="3.5"/>
-        @for (value of temperatureTelemetryTimeTicks(); track $index) {
-          <line class="chart-axis-line" [attr.x1]="temperatureTelemetryX(value)" [attr.x2]="temperatureTelemetryX(value)" y1="330" y2="335"/>
-          <text class="axis-label" [attr.x]="temperatureTelemetryX(value)" y="350" text-anchor="middle">{{ formatValue(value, 2) }}</text>
-        }
-        <text class="axis-title" x="390" y="380" text-anchor="middle">Time (s)</text>
-        <text class="axis-title" transform="rotate(-90 12 180)" x="12" y="180" text-anchor="middle">Temperature (°C)</text>
-        <text class="axis-title" transform="rotate(90 778 180)" x="778" y="180" text-anchor="middle">Resistance (Ω)</text>
-        @if (!hasThermometerTelemetry()) {
-          <text class="chart-empty-label" x="390" y="180" text-anchor="middle">
-            {{ status.thermometer.preview ? 'Preview readings are not plotted.' : status.thermometer.running ? 'Waiting for temperature samples…' : 'Start a measurement to see the temperature and resistance trends.' }}
-          </text>
-        }
-      </svg>
-      @if (temperatureTimelineMaxOffset() > 0) {
-        <div class="timeline-scroll">
-          <span>Earlier</span>
-          <input type="range" min="0" [max]="temperatureTimelineMaxOffset()" [value]="temperatureTimelinePosition()"
-            (input)="onTemperatureTimelineScroll($event)" aria-label="Scroll temperature timeline">
-          <span>Latest</span>
-          <button type="button" (click)="showLatestTemperature()" aria-label="Return to latest temperature samples">Live</button>
-        </div>
-      }
-    </article>
+    <app-live-telemetry-chart title="Temperature trend" panelClass="temperature-trend-panel"
+      chartClass="temperature-trend-chart" ariaLabel="Live temperature and resistance chart with time and value axes"
+      [leftSeries]="temperatureSeries" [rightSeries]="resistanceSeries"
+      [maxPoints]="maxPointsToPlot()" [active]="status.thermometer.running || !!status.thermometer.preview"
+      [showLimitControls]="true" [showRightAxisWhenEmpty]="true"
+      [showTooltips]="settings['show_tooltip'] !== false"
+      [axisTooltips]="temperatureAxisTooltips"
+      [emptyText]="status.thermometer.preview ? 'Preview readings are not plotted.' : status.thermometer.running ? 'Waiting for temperature samples…' : 'Start a measurement to see the temperature and resistance trends.'">
+    </app-live-telemetry-chart>
 
-    <article class="panel chart-panel current-trend-panel">
-      <div class="panel-heading">
-        <div><p class="eyebrow">LIVE TELEMETRY</p><h3>Current source trend</h3></div>
-        <span class="chart-unit">A · V</span>
-      </div>
-      <div class="chart-legend">
-        <span><i class="legend-line orange-line"></i>Current (A)</span>
-        <span><i class="legend-line blue-line"></i>Voltage (V)</span>
-      </div>
-      <svg class="chart current-telemetry-chart current-trend-chart" viewBox="0 0 790 400" role="img" aria-label="Live current and voltage chart with time and value axes">
-        @for (value of currentTelemetryTicks('current'); track $index) {
-          <line class="grid-line" x1="60" x2="720" [attr.y1]="telemetryTickY($index)" [attr.y2]="telemetryTickY($index)"/>
-          <text class="axis-label" x="54" [attr.y]="telemetryTickY($index) + 3" text-anchor="end">{{ formatValue(value, 4) }}</text>
-        }
-        @if (hasTelemetrySeries('voltage')) {
-          @for (value of currentTelemetryTicks('voltage'); track $index) {
-            <text class="axis-label" x="726" [attr.y]="telemetryTickY($index) + 3">{{ formatValue(value, 4) }}</text>
-          }
-        }
-        <line class="chart-axis-line" x1="60" x2="60" y1="30" y2="330"/>
-        <line class="chart-axis-line" x1="720" x2="720" y1="30" y2="330"/>
-        <line class="chart-axis-line" x1="60" x2="720" y1="330" y2="330"/>
-        <polyline class="chart-line orange-stroke" [attr.points]="currentLine()"></polyline>
-        <polyline class="chart-line blue-stroke" [attr.points]="voltageLine()"></polyline>
-        <circle class="telemetry-current-marker" [attr.cx]="currentTelemetryMarkerX('current')" [attr.cy]="currentTelemetryMarkerY('current')" r="3.5"/>
-        <circle class="telemetry-voltage-marker" [attr.cx]="currentTelemetryMarkerX('voltage')" [attr.cy]="currentTelemetryMarkerY('voltage')" r="3.5"/>
-        @for (value of currentTelemetryTimeTicks(); track $index) {
-          <line class="chart-axis-line" [attr.x1]="currentTelemetryX(value)" [attr.x2]="currentTelemetryX(value)" y1="330" y2="335"/>
-          <text class="axis-label" [attr.x]="currentTelemetryX(value)" y="350" text-anchor="middle">{{ formatValue(value, 2) }}</text>
-        }
-        <text class="axis-title" x="390" y="380" text-anchor="middle">Time (s)</text>
-        <text class="axis-title" transform="rotate(-90 12 180)" x="12" y="180" text-anchor="middle">Current (A)</text>
-        @if (hasTelemetrySeries('voltage')) {
-          <text class="axis-title" transform="rotate(90 778 180)" x="778" y="180" text-anchor="middle">Voltage (V)</text>
-        }
-        @if (!hasCurrentTelemetry()) {
-          <text class="chart-empty-label" x="390" y="180" text-anchor="middle">
-            {{ status.current.running ? 'Waiting for current-source samples…' : 'Start a current cycle to see live telemetry.' }}
-          </text>
-        }
-      </svg>
-      @if (currentTimelineMaxOffset() > 0) {
-        <div class="timeline-scroll">
-          <span>Earlier</span>
-          <input type="range" min="0" [max]="currentTimelineMaxOffset()" [value]="currentTimelinePosition()"
-            (input)="onCurrentTimelineScroll($event)" aria-label="Scroll current-source timeline">
-          <span>Latest</span>
-          <button type="button" (click)="showLatestCurrent()" aria-label="Return to latest current samples">Live</button>
-        </div>
-      }
-    </article>
+    <app-live-telemetry-chart title="Current source trend" panelClass="current-trend-panel"
+      chartClass="current-trend-chart" ariaLabel="Live current and voltage chart with time and value axes"
+      [leftSeries]="currentSeries" [rightSeries]="voltageSeries"
+      [maxPoints]="maxPointsToPlot()" [active]="status.current.running"
+      [emptyText]="status.current.running ? 'Waiting for current-source samples…' : 'Start a current cycle to see live telemetry.'">
+    </app-live-telemetry-chart>
 
     <app-current-cycle [status]="status" [settings]="settings" [tooltips]="tooltips"
       [showTooltips]="settings['show_tooltip'] !== false"
       [sourceResources]="sourceResources"
       [currentResource]="currentResource" [wireMode]="wireMode" [cycleSequence]="cycleSequence"
-      [cycleSequenceDraft]="cycleSequenceDraft" (currentResourceChange)="currentResource = $event"
+      (currentResourceChange)="currentResource = $event"
       (startCycle)="startCurrent()" (stopCycle)="stopCurrent()"
-      (openCycleSequence)="openCycleSequenceDialog($event)" (importCycleSequence)="onCycleSequenceFile($event)"
-      (exportCycleSequence)="exportCycleSequence()" (addStep)="addCycleStep()"
-      (removeStep)="removeCycleStep($event)" (moveStep)="moveCycleStep($event.index, $event.offset)"
+      (importSuccess)="showSuccess($event)" (sequenceError)="showError($event)"
       (saveCycleSequence)="saveCycleSequence($event)">
     </app-current-cycle>
 
-    <article class="panel recent-panel">
-      <div class="panel-heading">
-        <div><p class="eyebrow">INSTRUMENT ACTIVITY</p><h3>Recent events</h3></div>
-        <span class="quiet-label">LATEST</span>
-      </div>
-      <div class="event-list">
-        @for (entry of status.logs.slice().reverse().slice(0, 6); track $index) {
-          <div class="event-row">
-            <span class="event-dot" [class.event-error]="entry.level.toLowerCase().includes('error')"></span>
-            <span class="event-message">{{ entry.message }}</span>
-            <time>{{ entry.time }}</time>
-          </div>
-        } @empty {
-          <div class="empty-state">Instrument messages will appear here.</div>
-        }
-      </div>
-    </article>
+    <app-recent-panel [logs]="status.logs"></app-recent-panel>
   </div>
-
 </section>

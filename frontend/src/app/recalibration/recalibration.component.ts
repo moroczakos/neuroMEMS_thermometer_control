@@ -1,6 +1,8 @@
-import { Component, ViewEncapsulation } from '@angular/core';
+import { Component, DestroyRef, ViewEncapsulation, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AppApiService } from '../app-api.service';
+import { AppStateService } from '../app-state.service';
 import { Probe, Settings } from '../models';
 
 @Component({
@@ -18,13 +20,18 @@ export class RecalibrationComponent {
   recalibrationFile: File | null = null;
   message = '';
   messageIsError = false;
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(private readonly api: AppApiService) {
-    this.api.probes$.subscribe((probes) => {
+  constructor(
+    private readonly api: AppApiService,
+    private readonly state: AppStateService,
+  ) {
+    this.state.probes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((probes) => {
       this.probes = probes;
       this.probeNames = Object.keys(probes);
     });
-    this.api.settings$.subscribe((settings) => (this.settings = settings));
+    this.state.settings$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((settings) => (this.settings = settings));
   }
 
   onFile(event: Event): void {

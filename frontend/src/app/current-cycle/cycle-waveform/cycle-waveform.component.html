@@ -1,0 +1,34 @@
+<div class="cycle-waveform-preview">
+  <div class="sequence-heading">
+    <div><p class="eyebrow">PROGRAM PREVIEW</p><h4>Current waveform</h4></div>
+    <span class="chart-unit">A</span>
+  </div>
+  @if (waveform?.digitalIoIntervals?.length) {
+    <div class="cycle-waveform-legend"><i></i>Digital I/O HIGH</div>
+  }
+  <svg class="chart current-telemetry-chart" viewBox="0 0 790 320" role="img"
+    aria-label="Programmed current waveform with time and current axes"
+    [attr.title]="showTooltips ? tooltips['preview_canvas_widget'] : null">
+    <path class="grid-line" d="M30 30H780 M30 90H780 M30 150H780 M30 210H780 M30 270H780"/>
+    @for (interval of waveform?.digitalIoIntervals ?? []; track $index) {
+      <rect class="digital-io-high-period" [attr.x]="x(interval.start)" [attr.y]="30"
+        [attr.width]="x(interval.end) - x(interval.start)" height="240"/>
+    }
+    @for (value of currentTicks(); track $index) {
+      <text class="axis-label" x="26" [attr.y]="tickY(value) + 3" text-anchor="end">
+        {{ formatValue(value, 4) }}
+      </text>
+    }
+    <line class="chart-axis-line" x1="30" x2="30" y1="30" y2="270"/>
+    <line class="chart-axis-line" x1="30" x2="780" y1="270" y2="270"/>
+    <polyline class="chart-line purple-stroke" [attr.points]="line()"></polyline>
+    @for (value of timeTicks(); track $index) {
+      <line class="chart-axis-line" [attr.x1]="x(value)" [attr.x2]="x(value)" y1="270" y2="275"/>
+      <text class="axis-label" [attr.x]="x(value)" y="290" text-anchor="middle">
+        {{ formatValue(value, 1) }}
+      </text>
+    }
+    <text class="axis-title" x="405" y="310" text-anchor="middle">Time (s)</text>
+    <text class="axis-title" transform="rotate(-90 12 150)" x="12" y="150" text-anchor="middle">Current (A)</text>
+  </svg>
+</div>

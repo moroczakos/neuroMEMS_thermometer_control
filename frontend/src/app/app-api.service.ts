@@ -1,37 +1,26 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, BehaviorSubject, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import {
   AppStatus,
-  MeasurementPoint,
   PlotResult,
   Probe,
   Settings,
   AnalysisResult,
   Tooltips,
 } from './models';
+import { AppStateService } from './app-state.service';
 
 @Injectable({ providedIn: 'root' })
 export class AppApiService {
-  readonly status$ = new BehaviorSubject<AppStatus>({
-    thermometer: { running: false, time: null, points: [] },
-    current: { running: false, time: null, points: [] },
-    combined: false,
-    logs: [],
-  });
-  readonly telemetryHistory$ = new BehaviorSubject<{
-    thermometer: MeasurementPoint[];
-    current: MeasurementPoint[];
-  }>({ thermometer: [], current: [] });
-  readonly settings$ = new BehaviorSubject<Settings>({});
-  readonly probes$ = new BehaviorSubject<Record<string, Probe>>({});
-  readonly resources$ = new BehaviorSubject<string[]>([]);
-
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly http: HttpClient,
+    private readonly state: AppStateService,
+  ) {}
 
   loadResources(): Observable<{ resources: string[] }> {
     return this.http.get<{ resources: string[] }>('/api/resources').pipe(
-      tap((result) => this.resources$.next(result.resources)),
+      tap((result) => this.state.resources$.next(result.resources)),
     );
   }
 
@@ -39,29 +28,29 @@ export class AppApiService {
     return this.http.get<Tooltips>('/api/tooltips');
   }
 
-  loadProbes(): void {
-    this.http.get<{ probes: Record<string, Probe> }>('/api/probes').subscribe({
-      next: (result) => this.probes$.next(result.probes),
-    });
+  loadProbes(): Observable<{ probes: Record<string, Probe> }> {
+    return this.http.get<{ probes: Record<string, Probe> }>('/api/probes').pipe(
+      tap((result) => this.state.probes$.next(result.probes)),
+    );
   }
 
-  loadSettings(): void {
-    this.http.get<Settings>('/api/settings').subscribe({
-      next: (settings) => this.settings$.next(settings),
-    });
+  loadSettings(): Observable<Settings> {
+    return this.http.get<Settings>('/api/settings').pipe(
+      tap((settings) => this.state.settings$.next(settings)),
+    );
   }
 
-  refreshStatus(): void {
-    this.http.get<AppStatus>('/api/status').subscribe({
-      next: (status) => this.updateStatus(status),
-    });
+  refreshStatus(): Observable<AppStatus> {
+    return this.http.get<AppStatus>('/api/status').pipe(
+      tap((status) => this.state.updateStatus(status)),
+    );
   }
 
   startThermometer(options: Record<string, unknown>, preview: boolean): Observable<{ ok: boolean }> {
     return this.http.post<{ ok: boolean; status: AppStatus }>(
       preview ? '/api/thermometer/preview' : '/api/thermometer/start',
       options,
-    ).pipe(tap((result) => this.updateStatus(result.status)));
+    ).pipe(tap((result) => this.state.updateStatus(result.status)));
   }
 
   stopThermometer(): Observable<{ ok: boolean }> {
@@ -70,7 +59,7 @@ export class AppApiService {
 
   startCurrent(resource: string): Observable<{ ok: boolean }> {
     return this.http.post<{ ok: boolean; status: AppStatus }>('/api/current/start', { visa_resource: resource })
-      .pipe(tap((result) => this.updateStatus(result.status)));
+      .pipe(tap((result) => this.state.updateStatus(result.status)));
   }
 
   stopCurrent(): Observable<{ ok: boolean }> {
@@ -81,7 +70,7 @@ export class AppApiService {
     return this.http.post<{ ok: boolean; status: AppStatus }>('/api/combined/start', {
       current_resource: currentResource,
       thermometer,
-    }).pipe(tap((result) => this.updateStatus(result.status)));
+    }).pipe(tap((result) => this.state.updateStatus(result.status)));
   }
 
   stopCombined(): Observable<{ ok: boolean }> {
@@ -90,7 +79,7 @@ export class AppApiService {
 
   saveSettings(settings: Settings): Observable<Settings> {
     return this.http.put<Settings>('/api/settings', settings).pipe(
-      tap((saved) => this.settings$.next(saved)),
+      tap((saved) => this.state.settings$.next(saved)),
     );
   }
 
@@ -108,38 +97,6 @@ export class AppApiService {
 
   recalibrate(form: FormData): Observable<Blob> {
     return this.http.post('/api/recalibrate', form, { responseType: 'blob' });
-  }
-
-  private updateStatus(status: AppStatus): void {
-    const previous = this.status$.value;
-    const history = this.telemetryHistory$.value;
-    const thermometerStarted = !(previous.thermometer.running || previous.thermometer.preview)
-      && (status.thermometer.running || status.thermometer.preview);
-    const currentStarted = !previous.current.running && status.current.running;
-    const nextHistory = {
-      thermometer: this.appendPoints(
-        thermometerStarted ? [] : history.thermometer,
-        status.thermometer.points,
-      ),
-      current: this.appendPoints(
-        currentStarted ? [] : history.current,
-        status.current.points,
-      ),
-    };
-
-    this.status$.next(status);
-    this.telemetryHistory$.next(nextHistory);
-  }
-
-  private appendPoints(history: MeasurementPoint[], incoming: MeasurementPoint[]): MeasurementPoint[] {
-    const additions: MeasurementPoint[] = [];
-    let lastTime = history.at(-1)?.time ?? Number.NEGATIVE_INFINITY;
-    for (const point of incoming) {
-      if (typeof point.time !== 'number' || !Number.isFinite(point.time) || point.time <= lastTime) continue;
-      additions.push(point);
-      lastTime = point.time;
-    }
-    return additions.length ? [...history, ...additions] : history;
   }
 
   errorMessage(error: unknown): string {

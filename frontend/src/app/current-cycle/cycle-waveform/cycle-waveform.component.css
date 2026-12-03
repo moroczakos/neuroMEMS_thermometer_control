@@ -1,0 +1,9 @@
+:host{display:block}
+.cycle-waveform-preview{margin-top:24px;margin-bottom:20px}
+.cycle-waveform-legend{display:flex;align-items:center;gap:5px;margin:6px 0;color:#788498;font-size:9px}
+.cycle-waveform-legend i{width:12px;height:8px;border-radius:2px;background:#4caf7640;border:1px solid #4caf7680}
+.digital-io-high-period{fill:#4caf76;fill-opacity:.24}
+.chart-unit{color:#929cad;font-size:10px}
+.chart-axis-line{stroke:#9aa3b0;stroke-width:1}
+.axis-label{fill:#8793a4;font-size:9px}
+.axis-title{fill:#65738a;font-size:10px;font-weight:700}

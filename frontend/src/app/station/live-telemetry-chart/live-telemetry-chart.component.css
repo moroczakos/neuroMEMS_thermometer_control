@@ -1,0 +1,23 @@
+.chart-panel{display:flex;flex-direction:column;align-self:start}
+.chart-unit{color:#929cad;font-size:10px}
+.timeline-scroll{display:flex;align-items:center;gap:8px;margin-top:4px;color:#8793a4;font-size:10px}
+.timeline-scroll input{flex:1;min-width:0;accent-color:#e97851;cursor:pointer}
+.timeline-scroll button{border:0;background:transparent;color:#d66f4d;font:inherit;font-weight:600;cursor:pointer;padding:2px 4px}
+.chart-legend{display:flex;gap:14px;color:#788498;font-size:9px;margin:-5px 0 3px}
+.chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.chart-limit-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:3px 0 7px;color:#788498;font-size:9px}
+.chart-limit-controls label{display:grid;gap:3px}
+.chart-limit-controls .chart-limit-toggle{display:flex;align-items:center;gap:4px;padding-bottom:5px}
+.chart-limit-controls input[type=text]{width:62px;height:25px;border:1px solid #e1e6ed;border-radius:5px;padding:0 5px;color:#354155;font:inherit}
+.chart-limit-controls input[type=text]:disabled{background:#f5f7fa;color:#a0a9b5}
+.chart-limits-error{margin:0 0 5px;color:#b45448;font-size:10px}
+.chart-axis-line{stroke:#9aa3b0;stroke-width:1}
+.telemetry-current-marker{fill:#ea8057}
+.telemetry-voltage-marker{fill:#6885d3}
+.chart-empty-label{fill:#929cad;font-size:12px}
+.axis-label{fill:#8793a4;font-size:12px}
+.axis-title{fill:#65738a;font-size:14px;font-weight:700}
+.temperature-trend-panel{align-self:stretch}
+.temperature-trend-panel .temperature-trend-chart{flex:1 1 auto;height:auto;min-height:218px}
+.current-trend-panel{align-self:stretch}
+.current-trend-panel .current-trend-chart{flex:1 1 auto;height:auto;min-height:218px}

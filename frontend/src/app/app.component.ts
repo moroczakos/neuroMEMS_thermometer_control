@@ -28,11 +28,11 @@ export class AppComponent implements OnInit, OnDestroy {
   constructor(private readonly api: AppApiService) {}
 
   ngOnInit(): void {
-    this.api.loadProbes();
-    this.api.loadSettings();
-    this.api.loadResources().subscribe();
-    this.api.refreshStatus();
-    this.refreshHandle = setInterval(() => this.api.refreshStatus(), 1000);
+    this.api.loadProbes().subscribe({ error: (error: unknown) => this.showError(error) });
+    this.api.loadSettings().subscribe({ error: (error: unknown) => this.showError(error) });
+    this.api.loadResources().subscribe({ error: (error: unknown) => this.showError(error) });
+    this.refreshStatus();
+    this.refreshHandle = setInterval(() => this.refreshStatus(), 1000);
   }
 
   ngOnDestroy(): void {
@@ -51,6 +51,10 @@ export class AppComponent implements OnInit, OnDestroy {
       next: () => this.showSuccess('VISA resource list refreshed.'),
       error: (error: unknown) => this.showError(error),
     });
+  }
+
+  private refreshStatus(): void {
+    this.api.refreshStatus().subscribe({ error: (error: unknown) => this.showError(error) });
   }
 
   showSuccess(message: string): void {

@@ -1,6 +1,8 @@
-import { Component, ViewEncapsulation } from '@angular/core';
+import { Component, DestroyRef, ViewEncapsulation, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AppApiService } from '../app-api.service';
+import { AppStateService } from '../app-state.service';
 import { Settings } from '../models';
 
 @Component({
@@ -15,9 +17,14 @@ export class SettingsComponent {
   settings: Settings = {};
   message = '';
   messageIsError = false;
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(private readonly api: AppApiService) {
-    this.api.settings$.subscribe((settings) => (this.settings = settings));
+  constructor(
+    private readonly api: AppApiService,
+    private readonly state: AppStateService,
+  ) {
+    this.state.settings$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((settings) => (this.settings = settings));
   }
 
   saveSettings(): void {

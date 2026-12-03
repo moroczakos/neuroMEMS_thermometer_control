@@ -1,5 +1,10 @@
 :host{display:flex;min-width:0}
 .source-panel{flex:1}
-.digital-io-high-period{fill:#4caf76;fill-opacity:.24}
-.cycle-waveform-legend{display:flex;align-items:center;gap:5px;margin:6px 0;color:#788498;font-size:9px}
-.cycle-waveform-legend i{width:12px;height:8px;border-radius:2px;background:#4caf7640;border:1px solid #4caf7680}
+.source-readings{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #edf0f3;border-bottom:1px solid #edf0f3;margin:16px 0;padding:12px 0}
+.source-readings div{display:grid;gap:6px;border-right:1px solid #edf0f3;padding-left:12px}
+.source-readings div:first-child{padding-left:0}
+.source-readings div:last-child{border:0}
+.source-readings span{font-size:9px;color:#8994a4}
+.source-readings strong{font-size:12px;color:#354155}
+.sequence-heading{display:flex;align-items:center;justify-content:space-between}
+.sequence-heading h4{font-size:12px;color:#354155;margin:4px 0 0}

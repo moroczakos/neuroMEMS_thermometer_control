@@ -1,0 +1,17 @@
+<article class="panel recent-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">INSTRUMENT ACTIVITY</p><h3>Recent events</h3></div>
+    <span class="quiet-label">LATEST</span>
+  </div>
+  <div class="event-list">
+    @for (entry of logs.slice().reverse().slice(0, 6); track $index) {
+      <div class="event-row">
+        <span class="event-dot" [class.event-error]="entry.level.toLowerCase().includes('error')"></span>
+        <span class="event-message">{{ entry.message }}</span>
+        <time>{{ entry.time }}</time>
+      </div>
+    } @empty {
+      <div class="empty-state">Instrument messages will appear here.</div>
+    }
+  </div>
+</article>

@@ -1,0 +1,91 @@
+<article class="panel chart-panel" [class]="panelClass">
+  <div class="panel-heading">
+    <div><p class="eyebrow">LIVE TELEMETRY</p><h3>{{ title }}</h3></div>
+    <span class="chart-unit">{{ leftSeries.unit }} · {{ rightSeries.unit }}</span>
+  </div>
+  <div class="chart-legend">
+    <span><i class="legend-line" [class]="leftSeries.legendClass"></i>{{ leftSeries.label }}</span>
+    <span><i class="legend-line" [class]="rightSeries.legendClass"></i>{{ rightSeries.label }}</span>
+  </div>
+
+  @if (showLimitControls) {
+    <div class="chart-limit-controls">
+      <label class="chart-limit-toggle">
+        <input type="checkbox" [ngModel]="limitsEnabled" (ngModelChange)="onLimitsEnabledChange($event)">
+        Set Y limits
+      </label>
+      <label>{{ leftSeries.axisTitle }} min
+        <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="leftMinimumInput"
+          [disabled]="!limitsEnabled" (change)="applyLimits()" (keydown.enter)="applyLimits()"
+          [attr.title]="showTooltips ? axisTooltips['leftMinimum'] : null">
+      </label>
+      <label>{{ leftSeries.axisTitle }} max
+        <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="leftMaximumInput"
+          [disabled]="!limitsEnabled" (change)="applyLimits()" (keydown.enter)="applyLimits()"
+          [attr.title]="showTooltips ? axisTooltips['leftMaximum'] : null">
+      </label>
+      <label>{{ rightSeries.axisTitle }} min
+        <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="rightMinimumInput"
+          [disabled]="!limitsEnabled" (change)="applyLimits()" (keydown.enter)="applyLimits()"
+          [attr.title]="showTooltips ? axisTooltips['rightMinimum'] : null">
+      </label>
+      <label>{{ rightSeries.axisTitle }} max
+        <input type="text" inputmode="decimal" placeholder="Auto" [(ngModel)]="rightMaximumInput"
+          [disabled]="!limitsEnabled" (change)="applyLimits()" (keydown.enter)="applyLimits()"
+          [attr.title]="showTooltips ? axisTooltips['rightMaximum'] : null">
+      </label>
+    </div>
+    @if (limitsError) {
+      <div class="chart-limits-error" role="alert">{{ limitsError }}</div>
+    }
+  }
+
+  <svg class="chart current-telemetry-chart" [class]="chartClass" viewBox="0 0 790 400"
+    role="img" [attr.aria-label]="ariaLabel">
+    @for (value of leftTicks(); track $index) {
+      <line class="grid-line" x1="60" x2="720" [attr.y1]="tickY($index)" [attr.y2]="tickY($index)"/>
+      <text class="axis-label" x="54" [attr.y]="tickY($index) + 3" text-anchor="end">
+        {{ formatValue(value, leftSeries.digits) }}
+      </text>
+    }
+    @if (hasRightSamples() || showRightAxisWhenEmpty) {
+      @for (value of rightTicks(); track $index) {
+        <text class="axis-label" x="726" [attr.y]="tickY($index) + 3">{{ formatValue(value, rightSeries.digits) }}</text>
+      }
+    }
+    <line class="chart-axis-line" x1="60" x2="60" y1="30" y2="330"/>
+    <line class="chart-axis-line" x1="720" x2="720" y1="30" y2="330"/>
+    <line class="chart-axis-line" x1="60" x2="720" y1="330" y2="330"/>
+    <polyline class="chart-line" [class]="leftSeries.strokeClass" [attr.points]="leftLine()"></polyline>
+    <polyline class="chart-line" [class]="rightSeries.strokeClass" [attr.points]="rightLine()"></polyline>
+    <circle class="telemetry-current-marker" [attr.cx]="leftMarkerX()" [attr.cy]="leftMarkerY()" r="3.5"/>
+    <circle class="telemetry-voltage-marker" [attr.cx]="rightMarkerX()" [attr.cy]="rightMarkerY()" r="3.5"/>
+    @for (value of timeTicks(); track $index) {
+      <line class="chart-axis-line" [attr.x1]="x(value)" [attr.x2]="x(value)" y1="330" y2="335"/>
+      <text class="axis-label" [attr.x]="x(value)" y="350" text-anchor="middle">{{ formatValue(value, 2) }}</text>
+    }
+    <text class="axis-title" x="390" y="380" text-anchor="middle">Time (s)</text>
+    <text class="axis-title" transform="rotate(-90 12 180)" x="12" y="180" text-anchor="middle">
+      {{ leftSeries.axisTitle }}
+    </text>
+    @if (hasRightSamples() || showRightAxisWhenEmpty) {
+      <text class="axis-title" transform="rotate(90 778 180)" x="778" y="180" text-anchor="middle">
+        {{ rightSeries.axisTitle }}
+      </text>
+    }
+    @if (!hasSamples()) {
+      <text class="chart-empty-label" x="390" y="180" text-anchor="middle">{{ emptyText }}</text>
+    }
+  </svg>
+  @if (timelineMaxOffset() > 0) {
+    <div class="timeline-scroll">
+      <span>Earlier</span>
+      <input type="range" min="0" [max]="timelineMaxOffset()" [value]="timelinePosition()"
+        (input)="onTimelineScroll($event)" [attr.aria-label]="'Scroll ' + title.toLowerCase() + ' timeline'">
+      <span>Latest</span>
+      <button type="button" (click)="showLatest()" [attr.aria-label]="'Return to latest ' + title.toLowerCase() + ' samples'">
+        Live
+      </button>
+    </div>
+  }
+</article>
